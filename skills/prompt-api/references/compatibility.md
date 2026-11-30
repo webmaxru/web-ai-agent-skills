@@ -4,7 +4,7 @@ Use this reference when the feature must support multiple Prompt API generations
 
 ## Source Priority
 
-1. The current Prompt API specification explicitly marks `params()`, `topK`, and `temperature` as EXPERIMENTAL (extension and experimental contexts only), making the spec the source of authority for treating them as unavailable for portable web page code.
+1. The current Prompt API specification explicitly marks `params()`, `topK`, and `temperature` as DEPRECATED (extension contexts only, to be replaced by `samplingMode`), making the spec the source of authority for treating them as unavailable for portable web page code.
 2. Treat Chrome and Edge documentation as implementation guidance for availability, flags, preview status, typings, and device requirements.
 3. Where browser docs diverge from the spec on extension-only APIs, keep application logic aligned to the spec.
 4. If browser docs differ on core semantics, keep application logic aligned to the spec and isolate the divergence behind compatibility code or troubleshooting notes unless an explicit override for this skill update says otherwise.
@@ -64,7 +64,7 @@ npm install prompt-api-polyfill built-in-ai-task-apis-polyfills
 
 | Older or non-portable surface | Current guidance |
 | --- | --- |
-| `LanguageModel.params()` | Spec-normatively marked EXPERIMENTAL: extension and experimental contexts only. Chrome docs confirm it is extension-only. Do not use for web page integrations. |
+| `LanguageModel.params()` | Spec-normatively marked DEPRECATED: extension contexts only; will be removed in favor of `samplingMode`. Chrome docs confirm it is extension-only. Do not use for web page integrations. |
 | `topK` in `create()` | Spec-normatively marked DEPRECATED: extension contexts only (reclassified from EXPERIMENTAL in the current spec). Chrome docs confirm it is extension-only. Never require it for portable web page code. |
 | `temperature` in `create()` | Spec-normatively marked DEPRECATED: extension contexts only (reclassified from EXPERIMENTAL in the current spec). Chrome docs confirm it is extension-only. Never require it for portable web page code. |
 | `topK` session attribute | Spec-normatively marked DEPRECATED: extension contexts only. Do not read from the session object in web page code. |

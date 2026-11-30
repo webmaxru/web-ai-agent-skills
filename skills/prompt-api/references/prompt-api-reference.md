@@ -24,7 +24,7 @@ Use this reference when planning or implementing browser-side Prompt API integra
 5. Use `responseConstraint` when the feature needs structured output or strict classification results.
 6. Use `omitResponseConstraintInput` only when the prompt itself already instructs the model about the required structure.
 7. `signal` is supported on create, prompt, append, and clone flows.
-8. `tools` can be provided during session creation as named tool definitions with descriptions, JSON-schema `inputSchema`, and async `execute` handlers that return strings. The spec marks `tools` as EXPERIMENTAL (only available in experimental contexts); gate tool-calling with feature detection or limit to origin-trial and extension contexts.
+8. `tools` can be provided during session creation as `LanguageModelToolDeclaration` entries: a unique non-empty `name`, a non-empty `description`, and an `inputSchema` JSON Schema whose `type` is `"object"`. The declaration has no `execute` handler in the current spec; the app runs the tool itself when the model returns a `tool-call`. A non-empty `tools` list throws `TypeError` unless `expectedOutputs` includes `{ type: "tool-call" }`. The spec marks `tools` as EXPERIMENTAL (only available in experimental contexts); gate tool-calling with feature detection or limit to origin-trial and extension contexts.
 9. Keep browser-page code independent of sampling parameters (`topK`, `temperature`, `samplingMode`) even if a preview browser, origin trial, or extension context still exposes them.
 
 ## Prompt Validation Rules
@@ -39,7 +39,8 @@ Use this reference when planning or implementing browser-side Prompt API integra
 8. Image content must use `ImageBitmapSource` or `BufferSource` values.
 9. Audio content must use `AudioBuffer`, `BufferSource`, or `Blob` values.
 10. Adjacent text content items are canonicalized together, so application code should not depend on separate contiguous text fragments remaining separate after validation.
-11. `"tool-call"` and `"tool-response"` are valid `LanguageModelMessageType` values for non-assistant messages and for `expectedInputs`/`expectedOutputs` declarations; their `value` field is a `DOMString` (typically JSON-encoded).
+11. `"tool-call"` and `"tool-response"` are valid `LanguageModelMessageType` values. A `tool-call` content item is only valid in an `assistant` message and its `value` is a `LanguageModelToolCall` (`callId`, `name`, optional `arguments` object that must be JSON-serializable, else `DataError`). A `tool-response` content item is only valid in a `user` message and its `value` is a `LanguageModelToolSuccess` (`callId`, `name`, `result` array of `{ type: "text" | "image" | "audio" | "object", value }`) or `LanguageModelToolError` (`callId`, `name`, `errorMessage`). Wrong roles throw `TypeError`; using either type that is missing from `expectedInputs` throws `NotSupportedError`. Image or audio tool results throw `NotSupportedError` when the browser lacks multimodal tool-result support.
+12. `prompt()` resolves to a `LanguageModelPromptResult`, which is a string or a sequence of message content items (for example `tool-call` items) rather than always a plain string when tools are in use.
 
 ## Platform Constraints
 
@@ -57,14 +58,14 @@ Use this reference when planning or implementing browser-side Prompt API integra
 2. TypeScript projects should keep their local Prompt API type declarations aligned with the implementation they target.
 3. Use `AbortController` for prompt cancellation and teardown.
 4. Keep a non-AI fallback path for unsupported browsers or blocked execution contexts.
-5. The spec marks `params()` as EXPERIMENTAL (extension and experimental contexts only) and `topK`/`temperature` as DEPRECATED (extension contexts only). Do not depend on them for portable web page integrations. The spec marks `tools` as EXPERIMENTAL (experimental contexts only); gate tool-calling with feature detection or limit to origin-trial and extension contexts.
+5. The spec marks `params()`, `topK`, and `temperature` as DEPRECATED (extension contexts only). Do not depend on them for portable web page integrations. The spec marks `tools` as EXPERIMENTAL (experimental contexts only); gate tool-calling with feature detection or limit to origin-trial and extension contexts.
 6. The spec now requires `measureContextUsage()`, `contextUsage`, and `contextWindow` as non-optional interface members. Older browsers may not yet expose them; use the wrapper helpers to handle both old and current implementations.
 7. Reuse `references/examples.md` when the feature needs a known-good prompt shape or tool-enabled session pattern.
 8. An `availability()` result of `downloading` is still a passive state check. Browser-page code should not infer that its own UI has started the download until it actually calls `LanguageModel.create()`.
 
 ## Compatibility Notes
 
-1. The spec marks `params()` as EXPERIMENTAL (extension and experimental contexts only). The spec marks `topK` and `temperature` (in create options and as session attributes) as DEPRECATED (extension contexts only), reclassified from the earlier EXPERIMENTAL status. The spec marks `measureInputUsage()`, `inputUsage`, `inputQuota`, and `onquotaoverflow` as DEPRECATED (extension contexts only). Application code targeting web pages must not use any of these members.
+1. The spec marks `params()` (and `LanguageModelParams`) as DEPRECATED (extension contexts only, to be removed in favor of `samplingMode`). The spec marks `topK` and `temperature` (in create options and as session attributes) as DEPRECATED (extension contexts only), reclassified from the earlier EXPERIMENTAL status. The spec marks `measureInputUsage()`, `inputUsage`, `inputQuota`, and `onquotaoverflow` as DEPRECATED (extension contexts only). Application code targeting web pages must not use any of these members.
 2. The spec marks `tools` as EXPERIMENTAL (only available in experimental contexts). Do not depend on tool-calling in portable page integrations; gate it with feature detection or limit to origin-trial and extension contexts.
 3. The current spec requires `measureContextUsage()`, `contextUsage`, and `contextWindow` as non-optional members of `LanguageModel`. Older browser builds may not yet expose them; probe for existence before use when supporting older implementations.
 4. A new EXPERIMENTAL `samplingMode` attribute (values: `"most-predictable"` through `"most-creative"`) replaces `topK`/`temperature` for experimental sampling control. It is available in `LanguageModelCreateCoreOptions` and as a readonly session attribute. Do not depend on it for portable page code.

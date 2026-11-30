@@ -10,14 +10,17 @@ export type PromptTool = {
   name: string;
   description: string;
   inputSchema: object;
-  execute: (...arguments_: any[]) => Promise<string>;
 };
 
 export type PromptTextContent = { type: "text"; value: string };
 export type PromptImageContent = { type: "image"; value: ImageBitmapSource | BufferSource };
 export type PromptAudioContent = { type: "audio"; value: AudioBuffer | BufferSource | Blob };
-export type PromptToolCallContent = { type: "tool-call"; value: string };
-export type PromptToolResponseContent = { type: "tool-response"; value: string };
+export type PromptToolCall = { callId: string; name: string; arguments?: object | null };
+export type PromptToolResult =
+  | { callId: string; name: string; result: { type: "text" | "image" | "audio" | "object"; value: unknown }[] }
+  | { callId: string; name: string; errorMessage: string };
+export type PromptToolCallContent = { type: "tool-call"; value: PromptToolCall };
+export type PromptToolResponseContent = { type: "tool-response"; value: PromptToolResult };
 export type PromptMessageContent =
   | PromptTextContent
   | PromptImageContent
