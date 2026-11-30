@@ -116,7 +116,10 @@ const result = await session.prompt([
 ```ts
 const sessionOptions = {
   expectedInputs: [{ type: "text", languages: ["en"] }],
-  expectedOutputs: [{ type: "text", languages: ["en"] }],
+  expectedOutputs: [
+    { type: "text", languages: ["en"] },
+    { type: "tool-call" },
+  ],
   tools: [
     {
       name: "lookupWeather",
@@ -127,10 +130,6 @@ const sessionOptions = {
           city: { type: "string" },
         },
         required: ["city"],
-      },
-      async execute(...arguments_) {
-        const [{ city }] = arguments_ as [{ city: string }];
-        return JSON.stringify({ city, summary: "72F and clear" });
       },
     },
   ],
@@ -144,6 +143,11 @@ if (availability === "unavailable") {
 const session = await LanguageModel.create(sessionOptions);
 
 const result = await session.prompt("What is the weather in Seattle?");
+// Tools have no `execute` handler: when the model asks for a tool, `result` carries
+// `tool-call` content. Run the tool in app code, then append a `tool-response`
+// (user role; the session must also declare `{ type: "tool-response" }` in expectedInputs).
+// Shapes: LanguageModelToolSuccess { callId, name, result: [{ type: "text", value }] }
+//         LanguageModelToolError { callId, name, errorMessage }
 ```
 
 ## Measure Context Usage For Structured Output
