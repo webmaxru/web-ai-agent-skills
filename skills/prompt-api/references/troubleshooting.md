@@ -51,7 +51,9 @@
 1. Check that text content uses strings.
 2. Check that image content uses `ImageBitmapSource` or `BufferSource` values.
 3. Check that audio content uses `AudioBuffer`, `BufferSource`, or `Blob` values.
-4. If an implementation reports `TypeError` for `system` prompt placement in `initialPrompts`, move the `system` message to the first position and keep the broader skill guidance aligned to the spec's ordering rules.
+4. Check that `tools` entries have unique non-empty `name` and `description` and an `inputSchema` with `type: "object"`, and that `expectedOutputs` includes `{ type: "tool-call" }` whenever `tools` is non-empty.
+5. Check that `tool-call` content appears only in `assistant` messages and `tool-response` content only in `user` messages, with object values rather than strings.
+6. If an implementation reports `TypeError` for `system` prompt placement in `initialPrompts`, move the `system` message to the first position and keep the broader skill guidance aligned to the spec's ordering rules.
 
 ## iframe failures
 
