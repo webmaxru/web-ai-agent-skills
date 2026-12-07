@@ -24,7 +24,7 @@ Use this reference when planning or implementing browser-side Prompt API integra
 5. Use `responseConstraint` when the feature needs structured output or strict classification results.
 6. Use `omitResponseConstraintInput` only when the prompt itself already instructs the model about the required structure.
 7. `signal` is supported on create, prompt, append, and clone flows.
-8. `tools` can be provided during session creation as named tool definitions with descriptions, JSON-schema `inputSchema`, and async `execute` handlers that return strings. The spec marks `tools` as EXPERIMENTAL (only available in experimental contexts); gate tool-calling with feature detection or limit to origin-trial and extension contexts.
+8. `tools` can be provided during session creation as declarations with `name`, `description`, and a JSON-schema `inputSchema` (`type` must be `"object"`); the spec defines no `execute` handler. Tool names and descriptions must be non-empty and tool names unique. When `tools` is non-empty, `expectedOutputs` must include `{ type: "tool-call" }` or creation throws `TypeError`. The model emits `"tool-call"` content (a `LanguageModelToolCall` with `callId`, `name`, `arguments`) in its response; the app runs the tool and sends the outcome back as a `user` message with `"tool-response"` content (a `LanguageModelToolSuccess` with `result` items, or a `LanguageModelToolError` with `errorMessage`, both echoing `callId` and `name`). The spec marks `tools` as EXPERIMENTAL (only available in experimental contexts); gate tool-calling with feature detection or limit to origin-trial and extension contexts.
 9. Keep browser-page code independent of sampling parameters (`topK`, `temperature`, `samplingMode`) even if a preview browser, origin trial, or extension context still exposes them.
 
 ## Prompt Validation Rules
@@ -34,12 +34,13 @@ Use this reference when planning or implementing browser-side Prompt API integra
 3. `system` messages are only valid in `initialPrompts`, and all `system` messages must appear before any non-system message.
 4. Using a `system` message in normal `prompt()`, `promptStreaming()`, `append()`, or `measureContextUsage()` input throws `NotSupportedError`.
 5. `prefix: true` is only valid on the final `assistant` message.
-6. `assistant` messages must remain text-only; any non-`"text"` content type in an `assistant` message throws `NotSupportedError`.
+6. `assistant` messages cannot carry `"image"` or `"audio"` content (throws `NotSupportedError`); they may carry `"text"` and `"tool-call"` content.
 7. Empty message arrays are invalid.
 8. Image content must use `ImageBitmapSource` or `BufferSource` values.
 9. Audio content must use `AudioBuffer`, `BufferSource`, or `Blob` values.
 10. Adjacent text content items are canonicalized together, so application code should not depend on separate contiguous text fragments remaining separate after validation.
-11. `"tool-call"` and `"tool-response"` are valid `LanguageModelMessageType` values for non-assistant messages and for `expectedInputs`/`expectedOutputs` declarations; their `value` field is a `DOMString` (typically JSON-encoded).
+11. `"tool-call"` and `"tool-response"` are valid `LanguageModelMessageType` values. `"tool-call"` content is valid only in `assistant` messages and `"tool-response"` content only in `user` messages (otherwise `TypeError`). Each type must also be declared in `expectedInputs` (tool-response, tool-call when replaying history) or `expectedOutputs`, otherwise `NotSupportedError`. Their `value` is a `LanguageModelToolCall` or `LanguageModelToolSuccess`/`LanguageModelToolError` object, not a string; tool-call `arguments` must be a JSON-serializable non-array object or null (otherwise `DataError`).
+12. `prompt()` resolves to a `LanguageModelPromptResult`, which is a string or, when the model produced tool calls, a sequence of message content items. `promptStreaming()` chunks can likewise be tool-call content.
 
 ## Platform Constraints
 

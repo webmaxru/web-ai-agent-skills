@@ -10,14 +10,22 @@ export type PromptTool = {
   name: string;
   description: string;
   inputSchema: object;
-  execute: (...arguments_: any[]) => Promise<string>;
 };
 
 export type PromptTextContent = { type: "text"; value: string };
 export type PromptImageContent = { type: "image"; value: ImageBitmapSource | BufferSource };
 export type PromptAudioContent = { type: "audio"; value: AudioBuffer | BufferSource | Blob };
-export type PromptToolCallContent = { type: "tool-call"; value: string };
-export type PromptToolResponseContent = { type: "tool-response"; value: string };
+export type PromptToolCall = { callId: string; name: string; arguments?: object | null };
+export type PromptToolResultContent = {
+  type: "text" | "image" | "audio" | "object";
+  value: unknown;
+};
+export type PromptToolResponse =
+  | { callId: string; name: string; result: PromptToolResultContent[] }
+  | { callId: string; name: string; errorMessage: string };
+// tool-call is valid only on assistant messages; tool-response only on user messages.
+export type PromptToolCallContent = { type: "tool-call"; value: PromptToolCall };
+export type PromptToolResponseContent = { type: "tool-response"; value: PromptToolResponse };
 export type PromptMessageContent =
   | PromptTextContent
   | PromptImageContent

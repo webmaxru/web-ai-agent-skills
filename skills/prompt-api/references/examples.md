@@ -113,10 +113,18 @@ const result = await session.prompt([
 
 ## Tool-Enabled Session
 
+Tool declarations carry no `execute` handler; the app runs the tool and replies with a `tool-response` message.
+
 ```ts
 const sessionOptions = {
-  expectedInputs: [{ type: "text", languages: ["en"] }],
-  expectedOutputs: [{ type: "text", languages: ["en"] }],
+  expectedInputs: [
+    { type: "text", languages: ["en"] },
+    { type: "tool-response" },
+  ],
+  expectedOutputs: [
+    { type: "text", languages: ["en"] },
+    { type: "tool-call" },
+  ],
   tools: [
     {
       name: "lookupWeather",
@@ -127,10 +135,6 @@ const sessionOptions = {
           city: { type: "string" },
         },
         required: ["city"],
-      },
-      async execute(...arguments_) {
-        const [{ city }] = arguments_ as [{ city: string }];
-        return JSON.stringify({ city, summary: "72F and clear" });
       },
     },
   ],
@@ -144,6 +148,27 @@ if (availability === "unavailable") {
 const session = await LanguageModel.create(sessionOptions);
 
 const result = await session.prompt("What is the weather in Seattle?");
+
+if (Array.isArray(result)) {
+  for (const item of result) {
+    if (item.type !== "tool-call") continue;
+    const { callId, name, arguments: args } = item.value;
+    // Run the tool in app code, then return the outcome to the model.
+    const summary = `72F and clear in ${(args as { city: string }).city}`;
+    const followUp = await session.prompt([
+      {
+        role: "user",
+        content: [
+          {
+            type: "tool-response",
+            value: { callId, name, result: [{ type: "text", value: summary }] },
+          },
+        ],
+      },
+    ]);
+    console.log(followUp);
+  }
+}
 ```
 
 ## Measure Context Usage For Structured Output
@@ -198,7 +223,7 @@ session.destroy();
 
 1. Do not place `system` messages in normal `prompt()`, `append()`, or `measureContextUsage()` input.
 2. Do not set `prefix: true` on any message except the final `assistant` message.
-3. Do not attach image, audio, `tool-call`, or `tool-response` content to an `assistant` message; assistant messages must be text-only.
+3. Do not attach image or audio content to an `assistant` message, and do not put `tool-call` content outside `assistant` messages or `tool-response` content outside `user` messages.
 4. Do not pass an empty message array.
 5. Both Chrome and Edge document `responseConstraint` regex support alongside JSON Schema. Prefer JSON Schema for maximum cross-browser portability. When using regex constraints, verify the target browser version supports them, since the spec IDL uses `object` type and regex is a browser-implemented extension.
 
