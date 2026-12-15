@@ -23,6 +23,15 @@ Use this file when setup, browser support, or preview-only behaviors affect impl
 12. Starting in Chrome `156.0.8067.0`, `ToolAnnotations` includes `debugging`. Set it to true only for tools intended for debugging and developer tooling rather than end-user interactions so general-purpose and end-user agents can filter them out. See the Chromium [implementation change](https://chromiumdash.appspot.com/commit/4ba301ad8c7c1e2190707d80aec6bc8aa63a2671) and WebMCP [PR #253](https://github.com/webmachinelearning/webmcp/pull/253).
 13. Starting in Chrome `156.0.8076.0`, `ontoolactivated` and `ontoolcancel` moved from `window` to `document.modelContext`. Feature-detect each `on*` property on `document.modelContext` and attach the matching event listener there, falling back to `window` for older builds. See the Chromium [implementation change](https://chromiumdash.appspot.com/commit/ddb244788543b6c57f4695cc05255b392860264c) and WebMCP [PR #245](https://github.com/webmachinelearning/webmcp/pull/245).
 
+## Draft Specification Split: ToolManager
+
+1. The current draft specification separates tool registration from tool discovery. `window.toolManager` (`ToolManager`, secure-context, per-`Document`, not `[SameObject]`) owns `registerTool()`, `waitForToolsUntil()`, `ontoolactivated`, and `ontoolcancel`. `document.modelContext` (`ModelContext`) keeps only `getTools()`, `executeTool()`, and `ontoolchange`.
+2. In the draft, `registerTool(tool, options)` takes `{ name, naturalLanguageProperties, execute }`, where `naturalLanguageProperties` carries `title`, `description`, `inputSchema`, `outputSchema` (both schemas required when it is present), and `annotations`. Only tools that have `naturalLanguageProperties` are exposed to the browser agent. The preview shape keeps `description`, `inputSchema`, and `annotations` flat on the tool object.
+3. The draft `registerTool()` options remain `{ exposedTo, signal }`, and `execute` still receives `(input, { signal })`. Registration failures stay as rejected promises (`InvalidStateError`, `NotAllowedError`, `SecurityError`, or the schema serialization error).
+4. `waitForToolsUntil()` moved to `ToolManager` in the draft; the current preview reference still places it on `ModelContext`. Feature-detect the owner before calling it.
+5. Keep application code on the shape the target Chrome build exposes. Do not rewrite imperative tools to the `toolManager` shape unless `window.toolManager` exists in the target runtime; isolate any shape difference behind one registration adapter and feature-detect `window.toolManager?.registerTool` first.
+6. The `toolactivated` and `toolcancel` events are dispatched at `ToolManager` in the draft. Feature-detect the `on*` handler on `window.toolManager`, then `document.modelContext`, then fall back to `window`.
+
 ## Execution Context Limits
 
 1. WebMCP requires a secure window browsing context.
