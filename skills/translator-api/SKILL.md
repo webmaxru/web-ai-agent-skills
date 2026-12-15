@@ -69,6 +69,7 @@ metadata:
 * If `Translator` is missing, keep a non-AI fallback and confirm secure-context, browser, channel, and flag requirements before changing product logic.
 * If `availability()` returns `downloadable` or `downloading`, require user-driven session creation before promising that translation is ready.
 * If `create()` throws `NotAllowedError`, check permissions-policy constraints, missing user activation for downloads, browser policy restrictions, or user rejection.
+* If `create()` throws `NotSupportedError`, treat the language pair, device, storage, Data Saver, concurrency, or enterprise policy as blocking and show a fallback.
 * If `create()` throws `OperationError`, treat model initialization as failed and retry only after checking browser state, required flags, and download readiness.
 * If a translation call throws `QuotaExceededError`, reduce the input size or measure usage before retrying.
 * If a translation call throws `NotReadableError` or `UnknownError`, surface a visible fallback instead of retrying blindly with the same input.
