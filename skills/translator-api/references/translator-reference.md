@@ -103,6 +103,7 @@ The specification explicitly calls out these implementation-defined error names 
 
 Additional failures can still surface through shared infrastructure, such as:
 
+* `NotSupportedError` from `create()` in Chrome when languages, device or storage limits, Data Saver on a metered connection, concurrency limits, or enterprise policy prevent creation. A required model download without user activation rejects with `NotAllowedError` instead.
 * `OperationError` during initialization.
 * `QuotaExceededError` when input usage exceeds the session quota.
 * `AbortError` when the attached signal is canceled.
