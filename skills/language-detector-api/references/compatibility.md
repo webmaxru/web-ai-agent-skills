@@ -11,8 +11,8 @@ Language Detector API support is rollout-sensitive. Treat browser support, previ
 
 ## Chrome notes
 
-* The Language Detector API works in Chrome on desktop only. The Language Detector and Translator APIs are not supported on Chrome for Android, iOS, or any mobile platform.
-* Chrome documents support beginning with milestone `138`.
+* Chrome documents support on desktop (Windows, macOS, Linux, ChromeOS) beginning with milestone `138`.
+* Chrome documents support in Chrome for Android (including Chrome Custom Tabs) beginning with milestone `157`. Android WebView is not supported.
 * Chrome documents the API as part of its built-in AI platform family.
 * Chrome guidance notes that the model is downloaded on demand and might already be present because other browser features can use it.
 * Chrome recommends checking support with `'LanguageDetector' in self` and using `availability()` before `create()`.
