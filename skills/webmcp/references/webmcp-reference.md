@@ -28,7 +28,11 @@ Use this file for the core contract before editing code.
 4. The earlier `navigator.modelContext` getter is deprecated and retained only as a fallback for older preview builds.
 5. Use the feature-detection pattern `const modelContext = document.modelContext || navigator.modelContext;` so the same code works on Chrome 150+ and on older 146–149 builds during the transition window. Background: WebML CG [issue 173](https://github.com/webmachinelearning/webmcp/issues/173), spec [PR #184](https://github.com/webmachinelearning/webmcp/pull/184), and demo migration in [GoogleChromeLabs/webmcp-tools PR #189](https://github.com/GoogleChromeLabs/webmcp-tools/pull/189/changes).
 
-## Imperative API
+## Draft ToolManager Split
+
+1. The current draft specification adds `window.toolManager` for registration (`registerTool()`, `waitForToolsUntil()`) and tool lifecycle events, while `document.modelContext` keeps discovery and execution (`getTools()`, `executeTool()`, `ontoolchange`).
+2. The draft tool shape nests `title`, `description`, `inputSchema`, `outputSchema`, and `annotations` under `naturalLanguageProperties`. The Chrome preview shape described below is flat.
+3. Treat this as draft-only: keep generated code on the shape the target browser exposes, and read `references/compatibility.md` before adopting `toolManager`.
 
 1. Resolve the context once per document with `const modelContext = document.modelContext || navigator.modelContext;` and then call `modelContext.registerTool(tool)` to add one tool without clearing the existing set. Starting in Chrome 148, `registerTool()` accepts an optional `{ signal: AbortSignal }` second argument; aborting the signal unregisters the tool. Starting in Chrome `151.0.7922.0`, `registerTool()` returns a `Promise<void>`; `await` it inside a `try`/`catch` (`await modelContext.registerTool(tool)`). `await` keeps the same code working on older builds that registered synchronously, and the Promise resolves only once the tool is actually available to `getTools()` in other documents across the frame tree.
 2. To unregister a tool, first call `modelContext.unregisterTool?.(name)` with optional chaining (for browsers that still support it), then abort the `AbortController` whose signal was passed to `registerTool()`. This order ensures cleanup across both old and new browsers during the transition period.
@@ -175,7 +179,7 @@ await document.modelContext.registerTool({
 1. `ModelContext` fires a `toolchange` event (via `ontoolchange`) whenever a tool is registered or unregistered in the current model context.
 2. `toolchange` fires on the `ModelContext` of the registering document and propagates to same-origin or explicitly exposed-to documents in the same page tree.
 3. The timing of `toolchange` relative to tasks queued after `registerTool()` is not guaranteed; treat it as asynchronous notification only.
-4. `toolactivated` (execution started) and `toolcancel` (execution canceled) carry `toolName`. On Chrome `156.0.8076.0`+ they fire on `document.modelContext` (via `ontoolactivated` and `ontoolcancel`); on older preview builds they fire on `window`. Feature-detect the event handler property to choose the listener target; see `references/declarative-api.md` and `references/compatibility.md`. These events and the declarative pseudo-classes remain preview-only, distinct from `toolchange`.
+4. `toolactivated` (execution started) and `toolcancel` (execution canceled) carry `toolName`. In the current draft they are dispatched at `window.toolManager`. On Chrome `156.0.8076.0`+ they fire on `document.modelContext` (via `ontoolactivated` and `ontoolcancel`); on older preview builds they fire on `window`. Feature-detect the event handler property to choose the listener target; see `references/declarative-api.md` and `references/compatibility.md`. These events and the declarative pseudo-classes remain preview-only, distinct from `toolchange`.
 
 ## Declarative API
 
