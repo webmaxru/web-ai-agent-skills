@@ -13,7 +13,7 @@ Use this reference when the feature must support multiple Prompt API generations
 
 1. Chrome 148 is the shipping version for the web Prompt API; Chrome 138 was the origin-trial version. Requires on-device model support on desktop-class hardware.
 2. Chrome page integrations use Gemini Nano and currently document support on Windows 10 or 11, macOS 13+, Linux, and Chromebook Plus devices on supported ChromeOS builds.
-3. Chrome hardware requirements: at least 22 GB of free storage on the Chrome profile volume, and either a GPU with strictly more than 4 GB of VRAM or a CPU with 16 GB or more of RAM and 4 or more CPU cores. Chrome note: Prompt API with audio input requires a GPU; the CPU fallback does not apply when `expectedInputs` includes `{ type: "audio" }`.
+3. Chrome hardware requirements: at least 22 GB of free storage on the Chrome profile volume (the model is removed and redownloaded later if free space falls below 10 GB), and either a GPU with strictly more than 4 GB of VRAM or a CPU with 16 GB or more of RAM and 4 or more CPU cores. Chrome note: Prompt API with audio input requires a GPU; the CPU fallback does not apply when `expectedInputs` includes `{ type: "audio" }`.
 4. Edge documents the Prompt API as an experimental developer preview that can be tested locally (Edge 158 or later with the **Prompt API** flag) or on production sites through an Edge origin trial.
 5. Edge now uses the built-in Aion Instruct model (Aion-1.0-Instruct-2.3B). Requirements: Windows 10 or 11, macOS 13.3 or later, or 64-bit (x64) Linux with Vulkan GPU drivers on Edge 159 or later; at least 20 GB of free storage on the Edge profile volume (model deleted if free space drops below 5 GB); at least 3 GB of VRAM; and an unmetered connection.
 6. Older Edge guidance (Phi-4-mini, 5.5 GB VRAM, `Prompt API for Phi mini` flag, `Enable prerelease on-device language model` flag in Edge 150) is superseded by the Aion Instruct documentation; do not rely on it for current targets.
@@ -89,7 +89,7 @@ npm install prompt-api-polyfill built-in-ai-task-apis-polyfills
 5. Do not build product behavior that depends on `params()`, `topK`, or `temperature` in web page contexts; the spec now marks `topK` and `temperature` as DEPRECATED and extension-only.
 6. Do not depend on `tools` or `samplingMode` in portable page integrations; both are EXPERIMENTAL and only available in experimental or origin-trial contexts.
 7. Pass the same modalities and languages to `availability()` that the feature will use when creating the session; omit `tools` from `availability()` calls for portable page code since it is EXPERIMENTAL.
-8. Treat documented browser language support as an implementation subset layered on top of the spec's BCP 47 language model.
+8. Treat documented browser language support as an implementation subset layered on top of the spec's BCP 47 language model. Chrome documents `"en"`, `"ja"`, `"es"`, `"de"`, and `"fr"`, and `expectedOutputs` accepts `text` only.
 9. When supporting older preview builds, check `measureContextUsage`, `contextUsage`, `contextWindow`, `oncontextoverflow`, the user-supplied `contextWindowMeasure` and `contextOverflow` aliases, and only then the quota-era fallbacks instead of assuming a single generation of names.
 10. Treat extension or offscreen-page behavior as browser-specific capability guidance, not as the portable baseline for page code.
 
