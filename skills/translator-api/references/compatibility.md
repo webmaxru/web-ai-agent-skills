@@ -13,7 +13,10 @@ Translator API support is browser-specific and rollout-sensitive. Treat browser 
 
 * Chrome documents support beginning with milestone `138`.
 * Chrome documents the API as part of its built-in AI platform family.
-* Chrome's Translator API works on **desktop Chrome only** (Windows, macOS, Linux, ChromeOS). It is not available on mobile devices (Android Chrome, iOS Chrome).
+* Chrome's Translator API works on desktop Chrome (Windows, macOS, Linux, ChromeOS) from Chrome 138, and in Chrome for Android (including Chrome Custom Tabs) on supported devices starting in Chrome 161. Android WebView and Android Automotive are not supported; iOS Chrome is not listed as supported.
+* Chrome for Android enforces device resource, storage, concurrency, input-size, and network guardrails. Language pack downloads are allowed on metered cellular connections by default and blocked only when Data Saver is enabled on a metered connection.
+* On Chrome, `availability()` resolves to `unavailable` when the device, language pair, network (for example Data Saver on a metered connection), concurrency limits, or enterprise policy prevents translation. `create()` then rejects with `NotSupportedError`; a required download without user activation rejects with `NotAllowedError`.
+* Administrators can disable the API with the `TranslatorAPIAllowed` enterprise policy, which also applies on Chrome for Android starting in Chrome 161. When disabled, `availability()` resolves to `unavailable` and `create()` rejects with `NotSupportedError`.
 * Chrome guidance notes that translation models are downloaded on demand.
 * Chrome recommends checking support with `'Translator' in self` and using `availability()` before `create()`.
 * Chrome guidance notes that browser privacy protections report all language pairs as `downloadable` until a site first creates a translator for a specific pair; the actual download state for a given pair is not revealed before that first creation attempt.
