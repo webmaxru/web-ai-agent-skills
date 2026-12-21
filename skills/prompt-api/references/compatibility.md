@@ -4,7 +4,7 @@ Use this reference when the feature must support multiple Prompt API generations
 
 ## Source Priority
 
-1. The current Prompt API specification explicitly marks `params()`, `topK`, and `temperature` as EXPERIMENTAL (extension and experimental contexts only), making the spec the source of authority for treating them as unavailable for portable web page code.
+1. The current Prompt API specification explicitly marks `params()`, `topK`, and `temperature` as DEPRECATED (extension contexts only; superseded by `samplingMode`), making the spec the source of authority for treating them as unavailable for portable web page code.
 2. Treat Chrome and Edge documentation as implementation guidance for availability, flags, preview status, typings, and device requirements.
 3. Where browser docs diverge from the spec on extension-only APIs, keep application logic aligned to the spec.
 4. If browser docs differ on core semantics, keep application logic aligned to the spec and isolate the divergence behind compatibility code or troubleshooting notes unless an explicit override for this skill update says otherwise.
@@ -12,7 +12,7 @@ Use this reference when the feature must support multiple Prompt API generations
 ## Browser Availability Snapshot
 
 1. Chrome 148 is the shipping version for the web Prompt API; Chrome 138 was the origin-trial version. Requires on-device model support on desktop-class hardware.
-2. Chrome page integrations use Gemini Nano and currently document support on Windows 10 or 11, macOS 13+, Linux, and Chromebook Plus devices on supported ChromeOS builds.
+2. Chrome page integrations use Gemini Nano and currently document support on Windows 10 or 11, macOS 13+, Linux, and Chromebook Plus devices on supported ChromeOS builds. Chrome for Android, iOS, and non-Chromebook Plus ChromeOS are not yet supported for the Prompt API (Android support exists only for the Language Detector and Translator APIs).
 3. Chrome hardware requirements: at least 22 GB of free storage on the Chrome profile volume, and either a GPU with strictly more than 4 GB of VRAM or a CPU with 16 GB or more of RAM and 4 or more CPU cores. Chrome note: Prompt API with audio input requires a GPU; the CPU fallback does not apply when `expectedInputs` includes `{ type: "audio" }`.
 4. Edge documents the Prompt API as an experimental developer preview that can be tested locally (Edge 158 or later with the **Prompt API** flag) or on production sites through an Edge origin trial.
 5. Edge now uses the built-in Aion Instruct model (Aion-1.0-Instruct-2.3B). Requirements: Windows 10 or 11, macOS 13.3 or later, or 64-bit (x64) Linux with Vulkan GPU drivers on Edge 159 or later; at least 20 GB of free storage on the Edge profile volume (model deleted if free space drops below 5 GB); at least 3 GB of VRAM; and an unmetered connection.
@@ -64,7 +64,7 @@ npm install prompt-api-polyfill built-in-ai-task-apis-polyfills
 
 | Older or non-portable surface | Current guidance |
 | --- | --- |
-| `LanguageModel.params()` | Spec-normatively marked EXPERIMENTAL: extension and experimental contexts only. Chrome docs confirm it is extension-only. Do not use for web page integrations. |
+| `LanguageModel.params()` | Spec-normatively marked DEPRECATED (will be removed; use `samplingMode`): extension contexts only. Chrome docs confirm it is extension-only. Do not use for web page integrations. |
 | `topK` in `create()` | Spec-normatively marked DEPRECATED: extension contexts only (reclassified from EXPERIMENTAL in the current spec). Chrome docs confirm it is extension-only. Never require it for portable web page code. |
 | `temperature` in `create()` | Spec-normatively marked DEPRECATED: extension contexts only (reclassified from EXPERIMENTAL in the current spec). Chrome docs confirm it is extension-only. Never require it for portable web page code. |
 | `topK` session attribute | Spec-normatively marked DEPRECATED: extension contexts only. Do not read from the session object in web page code. |
@@ -77,7 +77,7 @@ npm install prompt-api-polyfill built-in-ai-task-apis-polyfills
 
 ## Experimental Features
 
-1. `samplingMode` is a new EXPERIMENTAL attribute (only available in experimental contexts) in `LanguageModelCreateCoreOptions` and as a readonly session attribute. Its values are an enum: `"most-predictable"`, `"predictable"`, `"slightly-predictable"`, `"balanced"`, `"slightly-creative"`, `"creative"`, `"most-creative"`. Chrome documents an origin trial for sampling parameters starting in Chrome 148. Do not depend on `samplingMode` in production portable page code.
+1. `samplingMode` is the spec's replacement for `topK`/`temperature`/`params()`. It is a `LanguageModelCreateCoreOptions` member and a nullable readonly session attribute; the spec does not mark it EXPERIMENTAL. Its values are an enum: `"most-predictable"`, `"predictable"`, `"slightly-predictable"`, `"balanced"`, `"slightly-creative"`, `"creative"`, `"most-creative"`. Chrome documents it for the web only under the Sampling Parameters origin trial (Chrome 148), so feature-detect it and treat it as optional tuning in portable page code.
 2. `tools` is currently EXPERIMENTAL (only available in experimental contexts). Do not ship tool-calling as a hard requirement in portable page integrations until the spec removes the EXPERIMENTAL marker.
 
 ## Compatibility Strategy
@@ -87,7 +87,7 @@ npm install prompt-api-polyfill built-in-ai-task-apis-polyfills
 3. Dynamically import individual Task API polyfills only for the globals the browser does not expose.
 4. Wrap context measurement and overflow handling behind compatibility helpers instead of sprinkling version checks across app code.
 5. Do not build product behavior that depends on `params()`, `topK`, or `temperature` in web page contexts; the spec now marks `topK` and `temperature` as DEPRECATED and extension-only.
-6. Do not depend on `tools` or `samplingMode` in portable page integrations; both are EXPERIMENTAL and only available in experimental or origin-trial contexts.
+6. Do not depend on `tools` (EXPERIMENTAL) or `samplingMode` (origin-trial only in Chrome) in portable page integrations.
 7. Pass the same modalities and languages to `availability()` that the feature will use when creating the session; omit `tools` from `availability()` calls for portable page code since it is EXPERIMENTAL.
 8. Treat documented browser language support as an implementation subset layered on top of the spec's BCP 47 language model.
 9. When supporting older preview builds, check `measureContextUsage`, `contextUsage`, `contextWindow`, `oncontextoverflow`, the user-supplied `contextWindowMeasure` and `contextOverflow` aliases, and only then the quota-era fallbacks instead of assuming a single generation of names.
