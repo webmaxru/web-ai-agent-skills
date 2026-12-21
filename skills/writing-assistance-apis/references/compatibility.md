@@ -28,6 +28,9 @@ Writing Assistance APIs remain browser-specific and rollout-sensitive. Treat sup
 * Chrome documents desktop support on Windows 10 or 11, macOS 13+, Linux, and Chromebook Plus devices, but not on mobile browsers.
 * Chrome documents minimum hardware requirements of strictly more than 4 GB VRAM, or a CPU path with at least 16 GB RAM and 4 CPU cores, plus at least 22 GB of free storage and an unmetered network for the initial download.
 * Validate the exact Chrome rollout status for Writer and Rewriter against current browser docs before promising stable availability in product requirements.
+* Chrome's Summarizer documentation lists `en`, `ja`, `es`, `de`, and `fr` as accepted languages, with more in development. Set `expectedInputLanguages`, `expectedContextLanguages`, and `outputLanguage` explicitly so unsupported combinations are rejected at `availability()` or `create()` time.
+* Chrome documents that length meanings vary by `type`; for example, a `short` `key-points` summary is three bullet points, a `short` `tldr` or `teaser` is one sentence, and a `short` `headline` is about 12 words. Treat these as maximums, not guarantees.
+* Chrome documents that the Summarizer API is not available in Web Workers, and that the model is removed when free storage falls below 10 GB.
 * Chrome's built-in AI family now also includes a `Proofreader API` listed alongside `Summarizer`, `Writer`, and `Rewriter` in hardware requirement documentation. The Proofreader API is out of scope for this skill; route Proofreader tasks to a separate skill or the raw browser API directly.
 
 ## Secure context and frame rules
