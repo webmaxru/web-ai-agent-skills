@@ -21,8 +21,10 @@ const WEBMCP_MARKERS = [
   "navigator.modelContext",
   "registerTool(",
   "unregisterTool(",
+  "waitForToolsUntil(",
   "getTools(",
   "executeTool(",
+  "outputSchema",
   "toolname=",
   "tooldescription=",
   "toolautosubmit",
@@ -32,6 +34,16 @@ const WEBMCP_MARKERS = [
   "toolactivated",
   "toolcancel",
 ];
+
+const LEGACY_MARKERS = new Map([
+  ["navigator.modelContext", "legacy getter; keep only as a fallback after document.modelContext"],
+  ["unregisterTool(", "removed; abort the registration signal and keep unregisterTool?.() only as a legacy fallback"],
+  ["provideContext(", "removed; register tools individually with registerTool()"],
+  ["clearContext(", "removed; abort each registration signal instead"],
+  ["toolparamtitle", "removed; use toolparamdescription or a <label>"],
+  ["window.ontoolactivated", "unsupported on current builds; listen on document.modelContext"],
+  ["window.ontoolcancel", "unsupported on current builds; listen on document.modelContext"],
+]);
 
 const PRIORITY_FILES = new Map([
   ["package.json", 100],
@@ -105,12 +117,15 @@ function scoreFile(root, filePath) {
 function findWebMcpMarkers(filePath) {
   let content;
   try {
-    content = fs.readFileSync(filePath, "utf8");
+    content = fs.readFileSync(filePath, "utf8").replaceAll("?.(", "(");
   } catch {
-    return [];
+    return { markers: [], legacy: [] };
   }
 
-  return WEBMCP_MARKERS.filter((marker) => content.includes(marker));
+  return {
+    markers: WEBMCP_MARKERS.filter((marker) => content.includes(marker)),
+    legacy: [...LEGACY_MARKERS.keys()].filter((marker) => content.includes(marker)),
+  };
 }
 
 function main() {
@@ -124,6 +139,7 @@ function main() {
 
   const scoredFiles = [];
   const webMcpHits = [];
+  const legacyHits = [];
 
   for (const filePath of walkFiles(root)) {
     const score = scoreFile(root, filePath);
@@ -132,15 +148,20 @@ function main() {
     }
 
     if (SCAN_EXTENSIONS.has(path.extname(filePath))) {
-      const markers = findWebMcpMarkers(filePath);
+      const { markers, legacy } = findWebMcpMarkers(filePath);
+      const relative = toPosixRelative(root, filePath);
       if (markers.length > 0) {
-        webMcpHits.push([toPosixRelative(root, filePath), markers]);
+        webMcpHits.push([relative, markers]);
+      }
+      for (const marker of legacy) {
+        legacyHits.push([relative, marker]);
       }
     }
   }
 
   scoredFiles.sort((left, right) => right[0] - left[0] || left[1].localeCompare(right[1]));
   webMcpHits.sort((left, right) => left[0].localeCompare(right[0]));
+  legacyHits.sort((left, right) => left[0].localeCompare(right[0]) || left[1].localeCompare(right[1]));
 
   console.log("Frontend targets:");
   if (scoredFiles.length > 0) {
@@ -158,6 +179,15 @@ function main() {
     }
   } else {
     console.log("- No WebMCP markers found");
+  }
+
+  console.log("\nLegacy or removed WebMCP surfaces:");
+  if (legacyHits.length > 0) {
+    for (const [relative, marker] of legacyHits) {
+      console.log(`- ${relative}: ${marker} (${LEGACY_MARKERS.get(marker)})`);
+    }
+  } else {
+    console.log("- None found");
   }
 }
 

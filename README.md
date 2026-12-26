@@ -259,19 +259,21 @@ npx skills add webmaxru/web-ai-agent-skills --skill webmcp
 It covers:
 
 - identifying the correct browser app surface for WebMCP work
-- choosing between imperative `navigator.modelContext` tools and declarative form annotations
-- implementing guarded registration and cleanup for page-hosted tools
+- choosing between imperative `document.modelContext` tools and declarative form annotations
+- implementing guarded registration, readiness signaling, and cleanup for page-hosted tools
+- keeping integrations working on older Chrome builds with feature-detected fallbacks for each API change
+- discovering and executing page tools from in-page agents
 - handling preview-specific agent-invoked form flows without making them the portability baseline
-- validating WebMCP behavior against the current Chrome preview and public draft
+- validating WebMCP behavior against current Chrome builds, the origin trial, and the public draft
 
 Its support files are split by purpose:
 
 - `references/webmcp-reference.md` for core WebMCP concepts, API semantics, and registration rules
 - `references/declarative-api.md` for declarative form annotations, submit handling, and related preview behavior
-- `references/compatibility.md` for Chrome preview requirements, removed surfaces, and draft-versus-preview differences
-- `references/troubleshooting.md` for missing `navigator.modelContext`, registration failures, and stale UI issues
-- `assets/model-context-registry.template.ts` for a reusable imperative registration helper
-- `scripts/find-webmcp-targets.mjs` for deterministic scanning of likely web entry points and WebMCP markers
+- `references/compatibility.md` for availability, current and legacy API shapes with fallbacks, removed surfaces, and draft-versus-preview differences
+- `references/troubleshooting.md` for a missing model context, registration and discovery failures, execution fallbacks, and stale UI issues
+- `assets/model-context-registry.template.ts` for a reusable, fallback-aware registration, discovery, and execution helper
+- `scripts/find-webmcp-targets.mjs` for deterministic scanning of likely web entry points, WebMCP markers, and legacy surfaces
 
 ### WebNN Skill
 
@@ -399,7 +401,7 @@ The scanner prioritizes common browser entry points and reports existing Proofre
 node skills/webmcp/scripts/find-webmcp-targets.mjs .
 ```
 
-The scanner prioritizes common web entry points and reports existing imperative or declarative WebMCP markers such as `navigator.modelContext`, `registerTool()`, `unregisterTool()`, and form tool annotations.
+The scanner prioritizes common web entry points, reports existing imperative or declarative WebMCP markers such as `document.modelContext`, `registerTool()`, `waitForToolsUntil()`, and form tool annotations, and lists legacy or removed surfaces such as `navigator.modelContext` and `unregisterTool()` that should only remain as guarded fallbacks.
 
 ### Scan a Workspace for WebNN Targets
 
