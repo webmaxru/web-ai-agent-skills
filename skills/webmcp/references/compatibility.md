@@ -23,6 +23,18 @@ Use this file when setup, browser support, or preview-only behaviors affect impl
 12. Starting in Chrome `156.0.8067.0`, `ToolAnnotations` includes `debugging`. Set it to true only for tools intended for debugging and developer tooling rather than end-user interactions so general-purpose and end-user agents can filter them out. See the Chromium [implementation change](https://chromiumdash.appspot.com/commit/4ba301ad8c7c1e2190707d80aec6bc8aa63a2671) and WebMCP [PR #253](https://github.com/webmachinelearning/webmcp/pull/253).
 13. Starting in Chrome `156.0.8076.0`, `ontoolactivated` and `ontoolcancel` moved from `window` to `document.modelContext`. Feature-detect each `on*` property on `document.modelContext` and attach the matching event listener there, falling back to `window` for older builds. See the Chromium [implementation change](https://chromiumdash.appspot.com/commit/ddb244788543b6c57f4695cc05255b392860264c) and WebMCP [PR #245](https://github.com/webmachinelearning/webmcp/pull/245).
 
+## Broader Specification Drift
+
+The current editor's draft restructures the imperative surface. Treat these as forward-looking differences; keep code aligned to the Chrome preview shape above until a Chrome build exposes them.
+
+1. Registration moves to a separate `window.toolManager` (`ToolManager`, secure-context, window-only, not `[SameObject]`). `ToolManager.registerTool(tool, options)` returns `Promise<undefined>` and rejects (not throws) for duplicate or invalid names, an empty `description`, or invalid schemas.
+2. `ToolManagerTool` is `{ name, naturalLanguageProperties?, execute }`. `title`, `description`, `inputSchema`, `outputSchema`, and `annotations` live inside `naturalLanguageProperties`, where `description`, `inputSchema`, and `outputSchema` are required when the object is present. A tool registered without `naturalLanguageProperties` can be discovered and executed by other documents but is not exposed to the browser agent.
+3. `ToolManagerRegisterToolOptions` keeps `exposedTo` (origins; empty means same-origin only) and `signal` (abort to unregister).
+4. `ModelContext` (`document.modelContext`) is reduced to discovery: `getTools({ fromOrigins })` and `ontoolchange`. Discovered `Tool` objects expose `execute(input, { signal })` directly instead of `modelContext.executeTool(tool, input, { signal })`. Each `getTools()` call returns fresh `Tool` snapshots that are never `===` across calls.
+5. `waitForToolsUntil(promise)`, `ontoolactivated`, and `ontoolcancel` are defined on `ToolManager` rather than `ModelContext` or `window`.
+6. `ToolAnnotations` still carries `readOnlyHint`, `untrustedContentHint`, `consequentialHint`, and `debugging`; `ToolExecuteCallbackOptions.signal` is required.
+7. When targeting a Chrome build that exposes `window.toolManager`, feature-detect it and register through it; otherwise keep the `document.modelContext || navigator.modelContext` pattern. Validate which shape the installed build actually exposes before treating a missing method as an application bug.
+
 ## Execution Context Limits
 
 1. WebMCP requires a secure window browsing context.
