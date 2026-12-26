@@ -103,6 +103,7 @@ The specification explicitly calls out these implementation-defined error names 
 
 Additional failures can still surface through shared infrastructure, such as:
 
+* `NotSupportedError` from `create()` in Chrome when device, storage, language, network, concurrency, or enterprise-policy constraints prevent creating a translator.
 * `OperationError` during initialization.
 * `QuotaExceededError` when input usage exceeds the session quota.
 * `AbortError` when the attached signal is canceled.
