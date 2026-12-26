@@ -18,14 +18,14 @@ Hard requirements:
 - Keep the demo inside `artifacts/webmcp/`; do not add persistent assets elsewhere in the repository.
 - Make the demo visibly usable by a human as well as by an agent. Do not create an agent-only hidden interaction path.
 - If the demo uses declarative WebMCP, keep the form as the authoritative workflow and handle agent-triggered submits through page logic rather than bypassing the UI.
-- If the demo uses imperative WebMCP, register tools with `navigator.modelContext.registerTool()` and keep the page state synchronized before returning tool results.
+- If the demo uses imperative WebMCP, resolve the context with `document.modelContext ?? navigator.modelContext`, register tools with `registerTool()` and an `AbortSignal`, and keep the page state synchronized before returning tool results.
 
 Execution guidance:
 1. Inspect the workspace and identify the simplest browser entry point under `artifacts/webmcp/`.
 2. Build a minimal demo that shows at least one useful WebMCP tool.
 3. Prefer the simplest WebMCP shape that clearly demonstrates the feature:
    - declarative form-based tool if a visible form is the clearest demo
-   - imperative registration if showing `navigator.modelContext` directly is clearer
+   - imperative registration if showing `document.modelContext` directly is clearer
 4. Include a small visible status area that shows whether WebMCP appears available in the current browser context.
 5. If the demo uses declarative WebMCP, include a labeled form, submit control, and any custom submit handling needed to show results or validation errors.
 6. If the demo uses imperative WebMCP, include the visible UI that the registered tool reads from or updates.

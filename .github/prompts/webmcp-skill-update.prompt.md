@@ -10,7 +10,9 @@ Update the `skills/webmcp` skill in this workspace using the latest available in
 Request information in this priority order and resolve conflicts accordingly:
 1. User-supplied prompt text overrides all other sources.
 2. Attached documents supplied for this run override the built-in URLs when the prompt did not explicitly override them.
-3. Built-in prompt URLs fill gaps not covered by higher-priority sources. Main web specification source: https://webmachinelearning.github.io/webmcp/
+3. Built-in prompt URLs fill gaps not covered by higher-priority sources:
+   - Main web specification source: https://webmachinelearning.github.io/webmcp/
+   - Browser implementation changelog with current and legacy API shapes: https://developer.chrome.com/docs/ai/webmcp/updates
 
 Rules for source reconciliation:
 - Treat user-supplied prompt text as the highest-priority instruction set for this run, even when it overrides all attached or fetched sources.
@@ -19,6 +21,7 @@ Rules for source reconciliation:
 - If the attached documents conflict with the built-in prompt URLs on technical behavior, keep the skill aligned to the attached documents and move the broader-spec difference into compatibility or troubleshooting guidance.
 - When user-supplied prompt text conflicts with attached documents or the built-in prompt URLs, apply the prompt text and note the override clearly in the report.
 - Keep the skill document-source agnostic in wording. Preserve technical precedence in the instructions and references without turning the skill files into source-citation notes.
+- When the browser implementation changes an API shape, keep guidance working on older builds: describe the current and legacy shapes, give a feature-detected fallback, keep version thresholds in footnotes of `references/compatibility.md`, and update `assets/model-context-registry.template.ts` so it still works on both shapes.
 
 Before editing:
 - Read [README.md](../../README.md) for repository conventions.
@@ -30,15 +33,16 @@ Before editing:
 Then perform this workflow:
 1. Read inputs in the priority order above.
 2. Extract only material changes that affect the skill, such as:
-   - the `navigator.modelContext` exposure model and secure-context restrictions
-   - `registerTool()`, `unregisterTool()`, `ModelContextTool`, `ToolAnnotations`, and `ModelContextClient.requestUserInteraction()` behavior
+   - the `document.modelContext` exposure model, the legacy `navigator.modelContext` fallback, and secure-context restrictions
+   - `registerTool()` options and return value, signal-based unregistration, `waitForToolsUntil()`, `outputSchema`, `ModelContextTool`, `ToolAnnotations`, and `ModelContextClient.requestUserInteraction()` behavior
+   - in-page agent discovery and execution through `getTools()`, the `Tool` interface, and `executeTool()` input handling
    - duplicate-name, empty-string, and schema-serialization failure cases
    - declarative form annotations such as `toolname`, `tooldescription`, `toolautosubmit`, and `toolparamdescription`
    - declarative schema synthesis behavior for labels, `aria-description`, required fields, `<select>` options, and grouped controls
    - `SubmitEvent.agentInvoked`, `respondWith()`, submit interception, redirects, and result handling
    - preview-only events and pseudo-classes such as `toolactivated`, `toolcancel`, `:tool-form-active`, and `:tool-submit-active`
    - preview browser requirements, flags, extension-based testing flows, and implementation-only diagnostic surfaces
-   - removed or obsolete surfaces such as `provideContext`, `clearContext`, and `toolparamtitle`
+   - removed or obsolete surfaces such as `provideContext`, `clearContext`, `toolparamtitle`, `unregisterTool()`, `navigator.modelContext`, and `window.ontoolactivated`
    - platform limitations such as no headless operation, visible browsing-context requirements, and discoverability gaps
 3. Compare the extracted changes against the current files in `skills/webmcp`.
 4. Update only the files that materially need changes. Avoid churn when the existing wording is already correct.
@@ -67,7 +71,7 @@ Validation:
 1. Re-run the metadata validator with the final `name` and `description`:
 
 ```bash
-python .github/skills/skill-creator/scripts/validate-metadata.py --name "webmcp" --description "Implements and debugs browser WebMCP integrations in JavaScript or TypeScript web apps. Use when exposing imperative tools through navigator.modelContext, annotating HTML forms for declarative tools, handling agent-invoked form flows, or validating WebMCP behavior in the current Chrome preview. Don't use for server-side MCP servers, REST tool backends, or non-browser providers."
+python .github/skills/skill-creator/scripts/validate-metadata.py --name "webmcp" --description "Implements and debugs browser WebMCP integrations in JavaScript or TypeScript web apps. Use when exposing imperative tools through document.modelContext with fallbacks for older Chrome builds, signaling asynchronous tool readiness, discovering or executing page tools from an in-page agent, annotating HTML forms for declarative tools, handling agent-invoked form flows, or validating WebMCP behavior in current Chrome builds. Don't use for server-side MCP servers, REST tool backends, or non-browser providers."
 ```
 
 2. Re-check the updated skill against the checklist.

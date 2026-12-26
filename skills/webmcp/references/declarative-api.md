@@ -12,7 +12,7 @@ Use this file when the page already has a form-centric user flow or when agent-d
 ## Parameter Descriptions
 
 1. Use `toolparamdescription` on form-associated elements when a field needs an explicit parameter description.
-2. If `toolparamdescription` is absent, the browser preview falls back to the associated `<label>` text.
+2. If `toolparamdescription` is absent, the browser preview falls back to the associated `<label>` text, skipping descendants that are themselves labelable.
 3. If there is no associated label, the preview falls back to `aria-description`.
 4. In the current preview, radio-group-style descriptions may require `toolparamdescription` on the first control in the group.
 
@@ -33,7 +33,7 @@ Use this file when the page already has a form-centric user flow or when agent-d
 
 ## Preview Events And Visual States
 
-1. Starting in Chrome `156.0.8076.0`, `toolactivated` fires on `document.modelContext` when tool execution starts, and `toolcancel` fires there when execution is canceled. Earlier preview builds fire these events on `window`.
+1. Current builds fire `toolactivated` on `document.modelContext` when tool execution starts and `toolcancel` there when execution is canceled; `window.ontoolactivated` and `window.ontoolcancel` are no longer supported. Legacy builds fire these events on `window`. See `references/compatibility.md` for the version threshold.
 2. Listen on `document.modelContext` when its `ontoolactivated` or `ontoolcancel` property exists, and otherwise listen on `window`; select the target for each event independently. Both events expose `toolName`.
 3. The preview applies `:tool-form-active` to the active tool form.
 4. The preview applies `:tool-submit-active` to the submit control while the agent-driven form interaction is active.

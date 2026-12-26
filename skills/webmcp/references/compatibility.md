@@ -1,74 +1,88 @@
 # WebMCP Compatibility And Preview Notes
 
-Use this file when setup, browser support, or preview-only behaviors affect implementation choices.
+Use this file when setup, browser support, preview-only behaviors, or support for older Chrome builds affect implementation choices.
 
 ## Precedence
 
 1. When current preview behavior differs from the broader WebMCP specification, follow the preview behavior for code that targets the current browser implementation.
 2. Use the broader specification as the fallback reference for concepts and imperative API semantics that the preview does not redefine.
 
-## Availability Snapshot
+## Availability
 
-1. The current early preview is available behind a flag in Chrome 146.
-2. Chrome `146.0.7672.0` or higher is the required preview version.
-3. The `chrome://flags/#enable-webmcp-testing` flag must be enabled for preview testing.
-4. The current early preview is Chrome-only.
-5. WebMCP is still an evolving Community Group specification rather than a standards-track recommendation.
-6. Starting in Chrome `148.0.7757.0`, `registerTool()` accepts an optional `{ signal: AbortSignal }` second argument and `unregisterTool()` is removed; use `AbortController` to manage tool lifetime on Chrome `148` and later.
-7. Starting in Chrome `150.0.7861.0`, the `modelContext` getter moved from `Navigator` to `Document`. `navigator.modelContext` is deprecated and will be removed in a future Chrome release. Resolve the context with `const modelContext = document.modelContext || navigator.modelContext;` so the same code keeps working on Chrome 146–149 and on Chrome 150+. See WebML CG [issue 173](https://github.com/webmachinelearning/webmcp/issues/173), spec [PR #184](https://github.com/webmachinelearning/webmcp/pull/184), and the demo migration in [GoogleChromeLabs/webmcp-tools PR #189](https://github.com/GoogleChromeLabs/webmcp-tools/pull/189/changes).
-8. Starting in Chrome `151.0.7922.0`, `registerTool()` returns a `Promise<void>` instead of `void`, resolving once the tool is available to `getTools()` callers across the frame tree.
-9. Starting in Chrome `153.0.8009.0`, every imperative `execute` callback receives `{ signal }` as its second argument. Aborting the caller's execution signal propagates cancellation to this signal.
-10. Starting in Chrome `153.0.8009.0`, unregistering a tool no longer cancels its in-flight executions. Registration lifecycle cleanup and per-call execution cancellation are independent.
-11. Starting in Chrome `154.0.8017.0`, `ToolAnnotations` includes `consequentialHint`. Set it to true for high-stakes, irreversible, or real-world actions so agents know to require explicit user confirmation before execution. See the Chromium [implementation change](https://chromiumdash.appspot.com/commit/a1bf6d8347ecd82fae080076f62a61e8795d8e22) and WebMCP [issue #176](https://github.com/webmachinelearning/webmcp/issues/176).
-12. Starting in Chrome `156.0.8067.0`, `ToolAnnotations` includes `debugging`. Set it to true only for tools intended for debugging and developer tooling rather than end-user interactions so general-purpose and end-user agents can filter them out. See the Chromium [implementation change](https://chromiumdash.appspot.com/commit/4ba301ad8c7c1e2190707d80aec6bc8aa63a2671) and WebMCP [PR #253](https://github.com/webmachinelearning/webmcp/pull/253).
-13. Starting in Chrome `156.0.8076.0`, `ontoolactivated` and `ontoolcancel` moved from `window` to `document.modelContext`. Feature-detect each `on*` property on `document.modelContext` and attach the matching event listener there, falling back to `window` for older builds. See the Chromium [implementation change](https://chromiumdash.appspot.com/commit/ddb244788543b6c57f4695cc05255b392860264c) and WebMCP [PR #245](https://github.com/webmachinelearning/webmcp/pull/245).
+1. WebMCP is Chrome-only and remains an evolving Community Group specification rather than a standards-track recommendation.
+2. For local development, enable `chrome://flags/#enable-webmcp-testing` and relaunch Chrome. The early preview flag exists from Chrome `146.0.7672.0`.
+3. For real users on a production origin, register for the WebMCP origin trial (available from Chrome 149) and serve the trial token. Without the token or the flag, the model context getter is absent.
+4. Treat WebMCP as progressive enhancement. When no model context exists, skip registration and keep the regular UI path; never gate core page functionality on WebMCP.
+
+## Current And Legacy Shapes
+
+Choose the oldest Chrome build the page must support, keep the fallbacks for every legacy shape that build still uses, and drop the rest. Version thresholds are in the notes at the end of this file. `assets/model-context-registry.template.ts` implements every fallback below.
+
+1. **Context getter.** Current: `document.modelContext`. Legacy: `navigator.modelContext`.[^getter] Fallback: `document.modelContext ?? navigator.modelContext`, then treat `null` as "not supported".
+2. **Registration lifetime.** Current: pass `{ signal }` to `registerTool()` and abort it to unregister. Legacy: `unregisterTool(name)`.[^unregister] Fallback: call `modelContext.unregisterTool?.(name)`, then abort the controller. Legacy builds ignore the `signal` option.
+3. **Registration result.** Current: `registerTool()` returns a `Promise` that resolves once the tool is visible to `getTools()` across the frame tree and rejects on failure. Legacy: returns `void` and throws synchronously.[^promise] Fallback: `await` the call inside `try`/`catch`, which covers both.
+4. **Registration readiness.** Current: `modelContext.waitForToolsUntil(promise)` tells agents to wait for asynchronous registration. Legacy: no such method, so agents read the tool set immediately.[^readiness] Fallback: `modelContext.waitForToolsUntil?.(promise)`, and register tools that are known synchronously as early as possible.
+5. **Execution callback.** Current: `execute(input, { signal })`, with a signal on every call. Legacy: `execute(input, client)`, where the second argument carries no signal.[^signal] Fallback: read `options?.signal` and treat a missing signal as "not cancellable".
+6. **Unregistering during execution.** Current: unregistering leaves in-flight executions running. Legacy: unregistering also cancelled in-flight executions.[^signal] Fallback: do not depend on either behavior; cancel a call through its execution signal.
+7. **Tool annotations.** Current: `readOnlyHint`, `untrustedContentHint`, `consequentialHint`, and `debugging`. Legacy: builds ignore members they do not know.[^annotations] Fallback: always declare the hints that apply, and enforce confirmation and authorization in application code regardless of the browser build.
+8. **Output schema.** Current: optional `outputSchema` describes the tool result. Legacy: ignored.[^output] Fallback: declare it where it helps, keep `execute()` returning matching JSON-serializable values, and validate results in agent harnesses.
+9. **Discovered tool objects.** Current: `getTools()` returns `Tool` interface objects with `source`; empty `inputSchema`, `outputSchema`, and `annotations` are `null`; `JSON.stringify(tool)` returns `"{}"`, the spread operator copies nothing, and `structuredClone(tool)` throws. Legacy: plain `RegisteredTool` dictionaries with `window` and `undefined` for empty members.[^tool] Fallback: read each attribute explicitly, use `tool.source ?? tool.window`, and normalize optional members with `?? null`.
+10. **Discovered input schema.** Current: `inputSchema` is an object, a deep copy of the registered schema. Legacy: a JSON string.[^schema] Fallback: `typeof tool.inputSchema === "string" ? JSON.parse(tool.inputSchema) : tool.inputSchema`.
+11. **`executeTool()` input.** Current: an optional JavaScript object; JSON strings are deprecated. Legacy: a JSON string is required.[^execute] Fallback: pass the object, and when the call rejects with a message that starts with `Failed to parse input`, retry once with `JSON.stringify(input)`.
+12. **Execution events.** Current: `toolactivated` and `toolcancel` fire on `document.modelContext`; `window.ontoolactivated` and `window.ontoolcancel` are not supported. Legacy: both fire on `window`.[^events] Fallback: pick the target by checking for the `on<type>` property on `document.modelContext`, and attach one listener per event.
+13. **Bulk context methods.** Current: additive `registerTool()` calls. Legacy: `provideContext()` and `clearContext()`.[^bulk] Fallback: none; never call the legacy methods.
+14. **Declarative parameter titles.** Current: no attribute contributes a parameter title; descriptions come from `toolparamdescription`, then the associated `<label>`, then `aria-description`. Legacy: `toolparamtitle`.[^paramtitle] Fallback: remove the attribute.
 
 ## Broader Specification Drift
 
-The current editor's draft restructures the imperative surface. Treat these as forward-looking differences; keep code aligned to the Chrome preview shape above until a Chrome build exposes them.
+The current editor's draft restructures the imperative surface. Treat these as forward-looking differences; keep code aligned to the current Chrome shape above until a Chrome build exposes them.
 
 1. Registration moves to a separate `window.toolManager` (`ToolManager`, secure-context, window-only, not `[SameObject]`). `ToolManager.registerTool(tool, options)` returns `Promise<undefined>` and rejects (not throws) for duplicate or invalid names, an empty `description`, or invalid schemas.
 2. `ToolManagerTool` is `{ name, naturalLanguageProperties?, execute }`. `title`, `description`, `inputSchema`, `outputSchema`, and `annotations` live inside `naturalLanguageProperties`, where `description`, `inputSchema`, and `outputSchema` are required when the object is present. A tool registered without `naturalLanguageProperties` can be discovered and executed by other documents but is not exposed to the browser agent.
 3. `ToolManagerRegisterToolOptions` keeps `exposedTo` (origins; empty means same-origin only) and `signal` (abort to unregister).
 4. `ModelContext` (`document.modelContext`) is reduced to discovery: `getTools({ fromOrigins })` and `ontoolchange`. Discovered `Tool` objects expose `execute(input, { signal })` directly instead of `modelContext.executeTool(tool, input, { signal })`. Each `getTools()` call returns fresh `Tool` snapshots that are never `===` across calls.
-5. `waitForToolsUntil(promise)`, `ontoolactivated`, and `ontoolcancel` are defined on `ToolManager` rather than `ModelContext` or `window`.
+5. The draft defines `waitForToolsUntil(promise)`, `ontoolactivated`, and `ontoolcancel` on `ToolManager`, while current Chrome builds expose them on `document.modelContext`.
 6. `ToolAnnotations` still carries `readOnlyHint`, `untrustedContentHint`, `consequentialHint`, and `debugging`; `ToolExecuteCallbackOptions.signal` is required.
-7. When targeting a Chrome build that exposes `window.toolManager`, feature-detect it and register through it; otherwise keep the `document.modelContext || navigator.modelContext` pattern. Validate which shape the installed build actually exposes before treating a missing method as an application bug.
+7. When targeting a Chrome build that exposes `window.toolManager`, feature-detect it and register through it; otherwise keep the `document.modelContext ?? navigator.modelContext` pattern. Validate which shape the installed build actually exposes before treating a missing method as an application bug.
 
 ## Execution Context Limits
 
 1. WebMCP requires a secure window browsing context.
-2. There is no headless tool-calling mode.
+2. WebMCP is designed for local browser workflows with a human in the loop. Headless use may be possible but is not a supported design target.
 3. Current designs assume visible page execution rather than worker or server execution.
 
 ## Draft Versus Preview Differences
 
-1. The imperative API surface around `document.modelContext` (with the deprecated `navigator.modelContext` fallback), `registerTool()`, tool annotations, and execution cancellation is more stable than the declarative surface. Note that `unregisterTool()` is removed in Chrome 148 in favour of the `AbortSignal` option, the `modelContext` getter moved from `Navigator` to `Document` in Chrome 150, `registerTool()` returns a `Promise<void>` starting in Chrome 151, `execute()` receives `{ signal }` starting in Chrome 153, and `ToolAnnotations` includes `consequentialHint` starting in Chrome 154 and `debugging` starting in Chrome 156.
+1. The imperative API surface around `document.modelContext`, `registerTool()`, tool annotations, discovery, and execution cancellation is more stable than the declarative surface. Its shape still changes between Chrome releases; follow "Current And Legacy Shapes" for every change and its fallback.
 2. Declarative WebMCP is not yet fully specified.
-3. Current preview implementations include additional declarative details for form attributes, submit interception, events, and CSS pseudo-classes. `toolactivated` and `toolcancel` target `document.modelContext` on Chrome `156.0.8076.0`+ and `window` on older builds; see `references/declarative-api.md` for a compatible listener.
-4. Keep imperative integrations aligned to the stable API shape, but treat declarative behaviors as compatibility-sensitive features until the spec stabilizes.
+3. Current preview implementations include additional declarative details for form attributes, submit interception, events, and CSS pseudo-classes. See `references/declarative-api.md` for an event listener that works on current and legacy builds.
+4. Keep imperative integrations aligned to the current shape, but treat declarative behaviors as compatibility-sensitive features until the spec stabilizes.
 5. Preview tooling and browser-specific affordances can expose extra testing or inspection surfaces that are not part of the portable runtime contract.
+6. The specification does not yet define whether `executeTool()` fails when a result does not match `outputSchema`. Agent harnesses should validate each result against the tool's `outputSchema` and send the model a clear validation error instead of malformed data.
+7. For a multi-page application, the cutoff after which agents stop waiting for a `waitForToolsUntil()` call is still under discussion (end of `<head>` parsing or `DOMContentLoaded`). Call it from a script that runs during `<head>` parsing so either outcome works.
 
 ## Removed Or Obsolete Preview Surfaces
 
-1. `provideContext` and `clearContext` are obsolete and should not be used.
-2. `toolparamtitle` is obsolete and should not be used.
-3. `unregisterTool()` is removed starting Chrome `148.0.7757.0`; use the `AbortSignal` option of `registerTool()` to unregister tools. During the transition window, call `unregisterTool?.()` with optional chaining before aborting the controller.
-4. `navigator.modelContext` is deprecated starting Chrome `150.0.7861.0` and will be removed in a future release; use `document.modelContext` with a `navigator.modelContext` fallback for now and drop the fallback once the deprecation window closes.
-5. If an older demo or article still references those names, do not add them to current implementations.
+1. `provideContext` and `clearContext` are removed and must not be used.
+2. `toolparamtitle` is removed and must not be used.
+3. `unregisterTool()` is removed; keep `unregisterTool?.()` only as a legacy fallback before aborting the registration signal.
+4. `navigator.modelContext` is removed; keep it only as a legacy fallback after `document.modelContext`.
+5. `window.ontoolactivated` and `window.ontoolcancel` are not supported on current builds; listen on `document.modelContext` and fall back to `window` only for legacy builds.
+6. Passing JSON-stringified input to `executeTool()` is deprecated; pass an object and keep the string form only as a retry for legacy builds.
+7. The `RegisteredTool` dictionary and its `window` member are replaced by the `Tool` interface and `source`.
+8. If an older demo or article still references those names, do not add them to current implementations except as the guarded fallbacks above.
 
 ## Testing Tooling
 
-1. The Model Context Tool Inspector extension can inspect registered tools and execute them manually.
-2. The extension is useful for deterministic testing of imperative and declarative tools.
-3. The extension is not part of the production runtime contract.
-4. Current preview tooling can detect tools registered through imperative registration and declarative form annotations.
-5. Current preview tooling can show the tool name, description, and input schema for the active page.
-6. Current preview tooling can manually execute tools with supplied arguments and surface runtime or schema errors.
-7. Some preview tooling uses extra browser testing surfaces such as `navigator.modelContextTesting`; treat those as diagnostic aids only.
-8. Natural-language testing through preview tooling is useful for refining descriptions and parameter shapes after deterministic execution already works.
-9. The polyfill updated in GoogleChromeLabs/webmcp-tools PR #321 handles caller-signal cancellation for local declarative forms and forwards options into same-origin nested contexts.
-10. That polyfill does not pass execution options to a locally registered imperative callback and does not forward the signal through its remote `postMessage` execution path. Validate Chrome 153 imperative and cross-origin cancellation in the native implementation rather than treating the polyfill as complete coverage.
+1. Chrome DevTools can inspect registered WebMCP tools and show how the browser parses each JSON Schema.
+2. The Model Context Tool Inspector extension can inspect registered tools and execute them manually.
+3. Both are useful for deterministic testing of imperative and declarative tools, and neither is part of the production runtime contract.
+4. Current preview tooling can show the tool name, description, and input schema for the active page, manually execute tools with supplied arguments, and surface runtime or schema errors.
+5. Some preview tooling uses extra browser testing surfaces such as `navigator.modelContextTesting`; treat those as diagnostic aids only.
+6. Natural-language testing through preview tooling is useful for refining descriptions and parameter shapes after deterministic execution already works.
+7. Test on the oldest Chrome build the page supports as well as the current build, so each fallback path actually runs.
+8. The polyfill updated in GoogleChromeLabs/webmcp-tools PR #321 handles caller-signal cancellation for local declarative forms and forwards options into same-origin nested contexts.
+9. That polyfill does not pass execution options to a locally registered imperative callback and does not forward the signal through its remote `postMessage` execution path. Validate imperative and cross-origin cancellation in the native implementation rather than treating the polyfill as complete coverage.
 
 ## Platform Limitations
 
@@ -82,3 +96,19 @@ The current editor's draft restructures the imperative surface. Treat these as f
 1. MCP is a server-side protocol for connecting agents to applications.
 2. WebMCP is an in-browser, page-hosted tool model inspired by MCP.
 3. Do not route server-hosted tool work into this skill.
+
+## Version Notes
+
+[^getter]: `navigator.modelContext` was deprecated in Chrome `150.0.7861.0`, when `document.modelContext` arrived, and removed in Chrome `152.0.7943.0`. Builds 150 and 151 expose both getters.
+[^unregister]: `unregisterTool()` was removed and the `signal` option added in Chrome `148.0.7757.0`.
+[^promise]: `registerTool()` returns a `Promise` from Chrome `151.0.7922.0`.
+[^readiness]: `waitForToolsUntil()` is available on `document.modelContext` from Chrome `160.0.8185.0`. Chrome stops waiting after every passed promise settles or after a 10-second timeout.
+[^signal]: `execute()` receives `{ signal }`, and unregistering stops cancelling in-flight executions, from Chrome `153.0.8009.0`.
+[^annotations]: `untrustedContentHint` arrived in Chrome `149.0.7810.0`, `consequentialHint` in Chrome `154.0.8017.0`, and `debugging` in Chrome `156.0.8067.0`.
+[^output]: `outputSchema` is accepted by `registerTool()` from Chrome `159.0.8140.0`.
+[^tool]: The `Tool` interface replaces the `RegisteredTool` dictionary, and `window` becomes `source`, from Chrome `160.0.8173.0`.
+[^schema]: Discovered `inputSchema` is an object from Chrome `155.0.8051.0`. The change first landed in Chrome `154.0.8014.0` and was temporarily reverted.
+[^execute]: `executeTool()` accepts an input object from Chrome `155.0.8052.0`; JSON-stringified input is deprecated from Chrome 155.
+[^events]: `ontoolactivated` and `ontoolcancel` moved from `window` to `document.modelContext` in Chrome `156.0.8076.0`.
+[^bulk]: `provideContext()` and `clearContext()` were removed in Chrome `147.0.7721.0`.
+[^paramtitle]: `toolparamtitle` was removed in Chrome `148.0.7730.0`.
