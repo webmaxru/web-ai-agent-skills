@@ -52,7 +52,7 @@
 ## Tool results do not match `outputSchema`
 
 1. Keep each `execute()` return value JSON-serializable and aligned with the tool's `outputSchema`.
-2. In agent harnesses, validate results against `outputSchema` and return a clear validation error to the model instead of the malformed data; the specification does not yet define whether `executeTool()` fails on a mismatch.
+2. In agent harnesses, validate results against `outputSchema` and return a clear validation error to the model instead of the malformed data; do not rely on `executeTool()` to fail on a mismatch.
 3. Legacy builds ignore `outputSchema`, so do not rely on the browser to enforce it.
 
 ## `registerTool()` throws `InvalidStateError`

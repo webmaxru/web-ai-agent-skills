@@ -35,15 +35,18 @@ Choose the oldest Chrome build the page must support, keep the fallbacks for eve
 
 ## Broader Specification Drift
 
-The current editor's draft restructures the imperative surface. Treat these as forward-looking differences; keep code aligned to the current Chrome shape above until a Chrome build exposes them.
+The current editor's draft restructures the imperative surface and no longer defines `ModelContext`. Treat these as forward-looking differences; keep code aligned to the current Chrome shape above until a Chrome build exposes them.
 
-1. Registration moves to a separate `window.toolManager` (`ToolManager`, secure-context, window-only, not `[SameObject]`). `ToolManager.registerTool(tool, options)` returns `Promise<undefined>` and rejects (not throws) for duplicate or invalid names, an empty `description`, or invalid schemas.
-2. `ToolManagerTool` is `{ name, naturalLanguageProperties?, execute }`. `title`, `description`, `inputSchema`, `outputSchema`, and `annotations` live inside `naturalLanguageProperties`, where `description`, `inputSchema`, and `outputSchema` are required when the object is present. A tool registered without `naturalLanguageProperties` can be discovered and executed by other documents but is not exposed to the browser agent.
-3. `ToolManagerRegisterToolOptions` keeps `exposedTo` (origins; empty means same-origin only) and `signal` (abort to unregister).
-4. `ModelContext` (`document.modelContext`) is reduced to discovery: `getTools({ fromOrigins })` and `ontoolchange`. Discovered `Tool` objects expose `execute(input, { signal })` directly instead of `modelContext.executeTool(tool, input, { signal })`. Each `getTools()` call returns fresh `Tool` snapshots that are never `===` across calls.
-5. The draft defines `waitForToolsUntil(promise)`, `ontoolactivated`, and `ontoolcancel` on `ToolManager`, while current Chrome builds expose them on `document.modelContext`.
-6. `ToolAnnotations` still carries `readOnlyHint`, `untrustedContentHint`, `consequentialHint`, and `debugging`; `ToolExecuteCallbackOptions.signal` is required.
-7. When targeting a Chrome build that exposes `window.toolManager`, feature-detect it and register through it; otherwise keep the `document.modelContext ?? navigator.modelContext` pattern. Validate which shape the installed build actually exposes before treating a missing method as an application bug.
+1. Registration moves to a separate `window.toolManager` (`ToolManager`, secure-context, window-only, not `[SameObject]`). It has `registerTool(tool, options)`, which returns `Promise<undefined>` and rejects (not throws) for duplicate or invalid names, an empty `description`, or invalid schemas, and `waitForToolsUntil(promise)`.
+2. `ToolManagerTool` is `{ name, naturalLanguageProperties?, execute }`. `title`, `description`, `inputSchema`, `outputSchema`, and `annotations` live inside `naturalLanguageProperties`, where `description`, `inputSchema`, and `outputSchema` are required when the object is present.
+3. A tool without `naturalLanguageProperties` is not exposed to the browser agent. Other documents can execute it, and its input and output use structured clone (for example `Blob`, `Map`, or `Date`) instead of JSON.
+4. `ToolManagerRegisterToolOptions` has `exposedToOrigins` (the draft name for `exposedTo`), `composedUnderAncestorOrigins` (which ancestor origins the document may have for the browser agent to see the tool; `["*"]` allows any), and `signal` (abort to unregister).
+5. Discovery moves to `new ToolSource(windowProxy, { fromOrigins, signal })`, which replaces `getTools()` and `toolchange`. It exposes `source`, `tools` (sorted by name and empty at creation), and a `change` event, and follows navigations of that window. Each change yields new `Tool` objects.
+6. `Tool` objects expose `execute(input, { signal })` directly instead of `modelContext.executeTool()`. When the tool callback throws or rejects, the call rejects with `ToolExecutionError`, a `DOMException` subclass whose `cause` is a structured clone of the reason.
+7. `ToolAnnotations` is now `effectHint` (`"unknown"`, `"none"`, `"modifies"`, `"consequential"`), `outputTrustHint` (`"unknown"`, `"trusted"`, `"untrusted"`), and `audienceHint` (`"unknown"`, `"user"`, `"developer"`). Rough counterparts: `readOnlyHint` maps to `"none"`, `consequentialHint` to `"consequential"`, `untrustedContentHint` to `"untrusted"`, and `debugging` to `"developer"`. Keep the current names for current builds.
+8. The draft has no `toolactivated` or `toolcancel` events. The `execute` callback's `signal` remains required.
+9. The draft's policy-controlled feature is `tool-composition` (default `'self'`). It gates only use by the browser agent, not the APIs, unlike the `tools` policy on current Chrome builds.
+10. Do not switch to `window.toolManager` alone: its tools are discovered through `ToolSource`, so verify that the installed build and the page's consumers support both before adopting the draft shape.
 
 ## Execution Context Limits
 
@@ -58,7 +61,7 @@ The current editor's draft restructures the imperative surface. Treat these as f
 3. Current preview implementations include additional declarative details for form attributes, submit interception, events, and CSS pseudo-classes. See `references/declarative-api.md` for an event listener that works on current and legacy builds.
 4. Keep imperative integrations aligned to the current shape, but treat declarative behaviors as compatibility-sensitive features until the spec stabilizes.
 5. Preview tooling and browser-specific affordances can expose extra testing or inspection surfaces that are not part of the portable runtime contract.
-6. The specification does not yet define whether `executeTool()` fails when a result does not match `outputSchema`. Agent harnesses should validate each result against the tool's `outputSchema` and send the model a clear validation error instead of malformed data.
+6. The draft expects results to conform to `outputSchema` and lets agents reject those that do not, but it does not require the platform to fail the call. Agent harnesses should validate each result against the tool's `outputSchema` and send the model a clear validation error instead of malformed data.
 7. For a multi-page application, the cutoff after which agents stop waiting for a `waitForToolsUntil()` call is still under discussion (end of `<head>` parsing or `DOMContentLoaded`). Call it from a script that runs during `<head>` parsing so either outcome works.
 
 ## Removed Or Obsolete Preview Surfaces
