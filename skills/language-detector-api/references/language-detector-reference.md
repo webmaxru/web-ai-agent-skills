@@ -89,7 +89,7 @@ Rules:
 
 Rules:
 
-* `create()` can take a `signal` for aborting session creation.
+* `create()` can take a `signal` for aborting session creation. Aborting that signal after creation destroys the session, so do not pass a short-lived timeout signal to `create()`.
 * `detect()` and `measureInputUsage()` can take a per-call `signal`.
 * `destroy()` releases the session when the feature no longer needs the model loaded.
 * Aborting a call and destroying a session are different actions; do not conflate them unless the product truly wants both.
@@ -108,6 +108,7 @@ Rules:
 
 The spec explicitly calls out:
 
+* `NotSupportedError` when the requested options are unavailable (thrown by `create()`).
 * `NotAllowedError` when language detection is blocked by user choice or browser policy.
 * `OperationError` when model initialization fails after a download (thrown by `create()`).
 * `UnknownError` for other implementation-defined failures.

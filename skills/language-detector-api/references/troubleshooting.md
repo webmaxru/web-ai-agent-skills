@@ -23,6 +23,17 @@ Checks:
 3. Confirm browser, channel, and flag requirements from `references/compatibility.md`.
 4. Keep the fallback path instead of forcing `create()`.
 
+## `create()` throws `NotSupportedError`
+
+Likely cause:
+
+* the browser cannot satisfy the requested options, such as an unsupported `expectedInputLanguages` entry
+
+Remediation:
+
+1. Check `availability()` with the same options passed to `create()`.
+2. Use the fallback path instead of retrying unchanged.
+
 ## `create()` throws `NotAllowedError`
 
 Likely causes:
