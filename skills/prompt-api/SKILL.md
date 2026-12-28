@@ -4,7 +4,7 @@ description: Implements and debugs browser Prompt API integrations in JavaScript
 license: MIT
 metadata:
   author: webmaxru
-  version: "1.6"
+  version: "1.7"
 ---
 
 # Prompt API
@@ -26,7 +26,7 @@ metadata:
 4. Read `references/polyfills.md` when the feature needs concrete package installation or backend configuration examples for Prompt API or Task API polyfills.
 5. Verify that the feature runs in a secure window context and that the `language-model` permissions-policy allows access from the current frame.
 6. If the integration must run in a Web Worker or other non-window context, stop and explain the platform limitation.
-7. Choose the session shape the feature needs: `prompt()`, `promptStreaming()`, `initialPrompts`, `append()`, `measureContextUsage()`, or `responseConstraint`. If the feature needs tool-calling, note that `tools` is EXPERIMENTAL (experimental contexts only) in the spec and must be gated with feature detection or limited to origin-trial or extension contexts.
+7. Choose the session shape the feature needs: `prompt()`, `promptStreaming()`, `initialPrompts`, `append()`, `measureContextUsage()`, or `responseConstraint`. If the feature needs tool-calling or `thinkingEffort`, note that both are EXPERIMENTAL (experimental contexts only) in the spec and must be gated with feature detection or limited to origin-trial or extension contexts. Implement tool-calling as an app-driven loop: declare tools, receive `tool-call` content, execute it in app code, and send `tool-response` content back.
 8. If the project uses TypeScript, add or preserve typings that cover the Prompt API surface used by the project.
 
 **Step 3: Implement a guarded session wrapper**
@@ -43,7 +43,7 @@ metadata:
 2. If download progress matters to the feature, attach a `monitor` listener during `LanguageModel.create()` and render progress in the UI.
 3. Keep a non-AI fallback for unsupported browsers, unsupported devices, or blocked iframe contexts.
 4. If the feature needs structured output, pass a JSON Schema through `responseConstraint`, use `omitResponseConstraintInput` only when the prompt already carries the required format instructions, and parse the returned string before using it.
-5. Respect prompt-shape validation rules: `system` messages belong in `initialPrompts`, `prefix: true` applies only to the final `assistant` message, and `assistant` message content must remain text-only.
+5. Respect prompt-shape validation rules: `system` messages belong at the start of `initialPrompts`, `prefix: true` applies only to the final `assistant` message, `assistant` content must not carry image or audio, `tool-call` belongs only to `assistant` messages, and `tool-response` only to `user` messages. When `expectedOutputs` declares a non-text type, handle `prompt()` results as content arrays rather than strings.
 6. If `availability()` reports `downloading` before the app has called `create()`, present that as informational browser state rather than a page-owned active download, and keep controls usable unless the app itself is busy.
 
 **Step 5: Validate behavior**
@@ -55,7 +55,8 @@ metadata:
 ## Error Handling
 * If `LanguageModel` is missing, prefer progressive enhancement with a maintained Prompt API polyfill or a non-AI fallback instead of inventing a custom compatibility layer.
 * If `availability()` returns `downloading` before the app has called `create()`, treat it as passive browser state. Only surface live progress and block prompt submission when the app itself has started `LanguageModel.create()`.
-* If `availability()` or `prompt()` throws `NotSupportedError`, align the creation and prompt options with the actual modalities, languages, and message roles used by the feature. If `tools` was passed to `availability()` or `create()`, note that `tools` is EXPERIMENTAL and may not be supported in the current browser context.
+* If `availability()` or `prompt()` throws `NotSupportedError`, align the creation and prompt options with the actual modalities, languages, and content types used by the feature. If `tools` was passed to `availability()` or `create()`, note that `tools` is EXPERIMENTAL and may not be supported in the current browser context.
+* If `create()`, `prompt()`, or `append()` throws `TypeError`, check `system` message placement, content roles, and tool declarations against `references/prompt-api-reference.md`.
 * If the feature must run in Web Workers, redirect the integration to a window context because the Prompt API is not available in workers.
 * If the feature lives in a cross-origin iframe, require `allow="language-model"` from the embedding page before continuing.
 * If `node scripts/find-frontend-targets.mjs .` cannot run, identify the browser app boundary manually and continue only after a single target app is clear.

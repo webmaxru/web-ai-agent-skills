@@ -13,7 +13,7 @@ Use this reference when the feature must support multiple Prompt API generations
 
 1. Chrome 148 is the shipping version for the web Prompt API; Chrome 138 was the origin-trial version. Requires on-device model support on desktop-class hardware.
 2. Chrome page integrations use Gemini Nano and currently document support on Windows 10 or 11, macOS 13+, Linux, and Chromebook Plus devices on supported ChromeOS builds. Chrome for Android, iOS, and non-Chromebook Plus ChromeOS are not yet supported for the Prompt API (Android support exists only for the Language Detector and Translator APIs).
-3. Chrome hardware requirements: at least 22 GB of free storage on the Chrome profile volume, and either a GPU with strictly more than 4 GB of VRAM or a CPU with 16 GB or more of RAM and 4 or more CPU cores. Chrome note: Prompt API with audio input requires a GPU; the CPU fallback does not apply when `expectedInputs` includes `{ type: "audio" }`.
+3. Chrome hardware requirements: at least 22 GB of free storage on the Chrome profile volume, and either a GPU with strictly more than 4 GB of VRAM or a CPU with 16 GB or more of RAM and 4 or more CPU cores. Chrome removes the model if free space falls below 10 GB. Chrome note: Prompt API with audio input requires a GPU; the CPU fallback does not apply when `expectedInputs` includes `{ type: "audio" }`.
 4. Edge documents the Prompt API as an experimental developer preview that can be tested locally (Edge 158 or later with the **Prompt API** flag) or on production sites through an Edge origin trial.
 5. Edge now uses the built-in Aion Instruct model (Aion-1.0-Instruct-2.3B). Requirements: Windows 10 or 11, macOS 13.3 or later, or 64-bit (x64) Linux with Vulkan GPU drivers on Edge 159 or later; at least 20 GB of free storage on the Edge profile volume (model deleted if free space drops below 5 GB); at least 3 GB of VRAM; and an unmetered connection.
 6. Older Edge guidance (Phi-4-mini, 5.5 GB VRAM, `Prompt API for Phi mini` flag, `Enable prerelease on-device language model` flag in Edge 150) is superseded by the Aion Instruct documentation; do not rely on it for current targets.
@@ -78,7 +78,8 @@ npm install prompt-api-polyfill built-in-ai-task-apis-polyfills
 ## Experimental Features
 
 1. `samplingMode` is the spec's replacement for `topK`/`temperature`/`params()`. It is a `LanguageModelCreateCoreOptions` member and a nullable readonly session attribute; the spec does not mark it EXPERIMENTAL. Its values are an enum: `"most-predictable"`, `"predictable"`, `"slightly-predictable"`, `"balanced"`, `"slightly-creative"`, `"creative"`, `"most-creative"`. Chrome documents it for the web only under the Sampling Parameters origin trial (Chrome 148), so feature-detect it and treat it as optional tuning in portable page code.
-2. `tools` is currently EXPERIMENTAL (only available in experimental contexts). Do not ship tool-calling as a hard requirement in portable page integrations until the spec removes the EXPERIMENTAL marker.
+2. `tools` is currently EXPERIMENTAL (only available in experimental contexts). Do not ship tool-calling as a hard requirement in portable page integrations until the spec removes the EXPERIMENTAL marker. The current spec shape is declaration-only tools with an app-driven `tool-call`/`tool-response` loop; older preview builds may still expect `execute` handlers on tool definitions, so verify the target build.
+3. `thinkingEffort` and `"thought"` output are EXPERIMENTAL. Do not require them.
 
 ## Compatibility Strategy
 

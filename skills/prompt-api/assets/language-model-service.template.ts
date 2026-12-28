@@ -1,5 +1,7 @@
 export type PromptRole = "system" | "user" | "assistant";
-export type PromptContentType = "text" | "image" | "audio" | "tool-call" | "tool-response";
+export type PromptContentType = "text" | "image" | "audio" | "tool-call" | "tool-response" | "thought";
+// EXPERIMENTAL: only in experimental contexts.
+export type PromptThinkingEffort = "none" | "low" | "medium" | "high";
 
 export type PromptExpected = {
   type: PromptContentType;
@@ -10,15 +12,23 @@ export type PromptTool = {
   name: string;
   description: string;
   inputSchema: object;
-  execute: (...arguments_: any[]) => Promise<string>;
 };
 
 export type PromptTextContent = { type: "text"; value: string };
 export type PromptImageContent = { type: "image"; value: ImageBitmapSource | BufferSource };
 export type PromptAudioContent = { type: "audio"; value: AudioBuffer | BufferSource | Blob };
-export type PromptToolCallContent = { type: "tool-call"; value: string };
-export type PromptToolResponseContent = { type: "tool-response"; value: string };
+// Instances of LanguageModelToolCall, LanguageModelToolSuccess, or LanguageModelToolError.
+export type PromptToolCall = { callId: string; name: string; arguments: Record<string, unknown> | null };
+export type PromptToolResponse = { callId: string; name: string } & (
+  | { result: ReadonlyArray<{ type: "text" | "image" | "audio" | "object"; value: unknown }> }
+  | { errorMessage: string }
+);
+export type PromptToolCallContent = { type: "tool-call"; value: PromptToolCall };
+export type PromptToolResponseContent = { type: "tool-response"; value: PromptToolResponse };
+// Output only.
+export type PromptThoughtContent = { type: "thought"; value: string };
 export type PromptMessageContent =
+  | PromptThoughtContent
   | PromptTextContent
   | PromptImageContent
   | PromptAudioContent
@@ -32,6 +42,7 @@ export type PromptMessage = {
 };
 
 export type PromptInput = string | PromptMessage[];
+export type PromptResult = string | PromptMessageContent[];
 
 export type PromptMonitorEvent = Event & { loaded: number; total?: number };
 export type PromptMonitor = EventTarget;
@@ -48,16 +59,18 @@ export interface PromptLanguageModel {
       signal?: AbortSignal;
       responseConstraint?: object;
       omitResponseConstraintInput?: boolean;
+      thinkingEffort?: PromptThinkingEffort;
     },
-  ): Promise<string>;
+  ): Promise<PromptResult>;
   promptStreaming(
     input: PromptInput,
     options?: {
       signal?: AbortSignal;
       responseConstraint?: object;
       omitResponseConstraintInput?: boolean;
+      thinkingEffort?: PromptThinkingEffort;
     },
-  ): ReadableStream<string>;
+  ): ReadableStream<string | PromptMessageContent>;
   append(input: PromptInput, options?: { signal?: AbortSignal }): Promise<void>;
   // Required by the current spec; older browser builds may not expose it — probe before use.
   measureContextUsage?(
@@ -99,6 +112,7 @@ export interface PromptLanguageModelStatic {
     expectedOutputs?: PromptExpected[];
     // EXPERIMENTAL: only in experimental contexts — omit for portable page code.
     tools?: PromptTool[];
+    thinkingEffort?: PromptThinkingEffort;
   }): Promise<string>;
   create(options?: {
     expectedInputs?: PromptExpected[];
@@ -106,6 +120,7 @@ export interface PromptLanguageModelStatic {
     initialPrompts?: PromptMessage[];
     // EXPERIMENTAL: only in experimental contexts — gate with feature detection.
     tools?: PromptTool[];
+    thinkingEffort?: PromptThinkingEffort;
     signal?: AbortSignal;
     monitor?: (monitor: PromptMonitor) => void;
   }): Promise<PromptLanguageModel>;
@@ -121,6 +136,7 @@ export type BrowserPromptOptions = {
   expectedOutputs?: PromptExpected[];
   initialPrompts?: PromptMessage[];
   tools?: PromptTool[];
+  thinkingEffort?: PromptThinkingEffort;
   signal?: AbortSignal;
   onDownloadProgress?: (progress: PromptDownloadProgress) => void;
 };
@@ -177,36 +193,40 @@ function isPromptMessageArray(input: PromptInput): input is PromptMessage[] {
 }
 
 function assertValidPromptContentArray(content: PromptMessageContent[], role: PromptRole): void {
-  if (content.length === 0) {
-    throw new SyntaxError("Prompt message content arrays must not be empty.");
-  }
-
   for (const item of content) {
     if (item.type === "text" && typeof item.value !== "string") {
       throw new TypeError("Text prompt content must use string values.");
     }
 
-    if (role === "assistant" && item.type !== "text") {
-      throw new DOMException("Assistant messages must contain only text content.", "NotSupportedError");
+    if (item.type === "thought") {
+      throw new TypeError("Thought content is output only.");
+    }
+
+    if (item.type === "tool-call" && role !== "assistant") {
+      throw new TypeError("tool-call content is only valid in assistant messages.");
+    }
+
+    if (item.type === "tool-response" && role !== "user") {
+      throw new TypeError("tool-response content is only valid in user messages.");
+    }
+
+    if (role === "assistant" && (item.type === "image" || item.type === "audio")) {
+      throw new DOMException("Assistant messages cannot contain image or audio.", "NotSupportedError");
     }
   }
 }
 
 function assertValidPromptMessages(messages: PromptMessage[], options: { allowSystemRole: boolean }): void {
-  if (messages.length === 0) {
-    throw new SyntaxError("Prompt message arrays must not be empty.");
-  }
-
   let seenNonSystemRole = false;
 
   messages.forEach((message, index) => {
     if (message.role === "system") {
       if (!options.allowSystemRole) {
-        throw new DOMException("System messages are only valid in initialPrompts.", "NotSupportedError");
+        throw new TypeError("System messages belong in initialPrompts.");
       }
 
       if (seenNonSystemRole) {
-        throw new SyntaxError("System messages must appear before non-system messages.");
+        throw new TypeError("System messages must appear before non-system messages.");
       }
     } else {
       seenNonSystemRole = true;
@@ -234,12 +254,12 @@ function assertValidPromptInput(input: PromptInput, options: { allowSystemRole: 
 }
 
 export async function getPromptAvailability(
-  options: Pick<BrowserPromptOptions, "expectedInputs" | "expectedOutputs" | "tools"> = {},
+  options: Pick<BrowserPromptOptions, "expectedInputs" | "expectedOutputs" | "thinkingEffort"> = {},
 ): Promise<PromptAvailability> {
   return LanguageModel.availability({
     expectedInputs: options.expectedInputs,
     expectedOutputs: options.expectedOutputs,
-    tools: options.tools,
+    thinkingEffort: options.thinkingEffort,
   });
 }
 
@@ -253,7 +273,7 @@ export async function createPromptSession(
   const availability = await getPromptAvailability({
     expectedInputs: options.expectedInputs,
     expectedOutputs: options.expectedOutputs,
-    tools: options.tools,
+    thinkingEffort: options.thinkingEffort,
   });
 
   if (availability === "unavailable") {
@@ -265,6 +285,7 @@ export async function createPromptSession(
     expectedOutputs: options.expectedOutputs,
     initialPrompts: options.initialPrompts,
     tools: options.tools,
+    thinkingEffort: options.thinkingEffort,
     signal: options.signal,
     monitor(monitor: PromptMonitor) {
       if (!options.onDownloadProgress) {
@@ -290,6 +311,20 @@ export async function createPromptSession(
   });
 }
 
+function toPromptText(result: PromptResult | PromptMessageContent): string {
+  if (typeof result === "string") {
+    return result;
+  }
+
+  const items = Array.isArray(result) ? result : [result];
+
+  if (items.some((item) => item.type === "tool-call")) {
+    throw new DOMException("Tool calls need session.prompt() and a tool loop.", "NotSupportedError");
+  }
+
+  return items.map((item) => (item.type === "text" ? item.value : "")).join("");
+}
+
 export async function promptText(
   session: PromptSession,
   input: PromptInput,
@@ -301,11 +336,13 @@ export async function promptText(
 ): Promise<string> {
   assertValidPromptInput(input, { allowSystemRole: false });
 
-  return session.prompt(input, {
+  const result = await session.prompt(input, {
     signal: options.signal,
     responseConstraint: options.responseConstraint,
     omitResponseConstraintInput: options.omitResponseConstraintInput,
   });
+
+  return toPromptText(result);
 }
 
 export async function* promptTextStream(
@@ -322,7 +359,7 @@ export async function* promptTextStream(
   });
 
   for await (const chunk of stream) {
-    yield chunk;
+    yield toPromptText(chunk);
   }
 }
 

@@ -114,36 +114,66 @@ const result = await session.prompt([
 ## Tool-Enabled Session
 
 ```ts
-const sessionOptions = {
-  expectedInputs: [{ type: "text", languages: ["en"] }],
-  expectedOutputs: [{ type: "text", languages: ["en"] }],
+const modalities = {
+  expectedInputs: [{ type: "text", languages: ["en"] }, { type: "tool-response" }],
+  expectedOutputs: [{ type: "text", languages: ["en"] }, { type: "tool-call" }],
+};
+
+const availability = await LanguageModel.availability(modalities);
+if (availability === "unavailable" || !("LanguageModelToolSuccess" in globalThis)) {
+  throw new Error("Prompt API tools are not available in this browser configuration.");
+}
+
+const session = await LanguageModel.create({
+  ...modalities,
   tools: [
     {
       name: "lookupWeather",
       description: "Looks up the weather for a city.",
       inputSchema: {
         type: "object",
-        properties: {
-          city: { type: "string" },
-        },
+        properties: { city: { type: "string" } },
         required: ["city"],
-      },
-      async execute(...arguments_) {
-        const [{ city }] = arguments_ as [{ city: string }];
-        return JSON.stringify({ city, summary: "72F and clear" });
       },
     },
   ],
-};
+});
 
-const availability = await LanguageModel.availability(sessionOptions);
-if (availability === "unavailable") {
-  throw new Error("Prompt API tools are not available in this browser configuration.");
+let result = await session.prompt("What is the weather in Seattle?");
+
+for (let round = 0; round < 5 && Array.isArray(result); round++) {
+  const calls = result.filter((item) => item.type === "tool-call");
+  if (calls.length === 0) {
+    break;
+  }
+
+  const responses = calls.map(({ value: call }) => {
+    const { callId, name } = call;
+    const city = call.arguments?.city;
+
+    if (name !== "lookupWeather" || typeof city !== "string") {
+      return {
+        type: "tool-response",
+        value: new LanguageModelToolError({ callId, name, errorMessage: "Invalid tool call." }),
+      };
+    }
+
+    return {
+      type: "tool-response",
+      value: new LanguageModelToolSuccess({
+        callId,
+        name,
+        result: [{ type: "object", value: { city, summary: "72F and clear" } }],
+      }),
+    };
+  });
+
+  result = await session.prompt([{ role: "user", content: responses }]);
 }
 
-const session = await LanguageModel.create(sessionOptions);
-
-const result = await session.prompt("What is the weather in Seattle?");
+const answer = Array.isArray(result)
+  ? result.filter((item) => item.type === "text").map((item) => item.value).join("")
+  : result;
 ```
 
 ## Measure Context Usage For Structured Output
@@ -198,8 +228,8 @@ session.destroy();
 
 1. Do not place `system` messages in normal `prompt()`, `append()`, or `measureContextUsage()` input.
 2. Do not set `prefix: true` on any message except the final `assistant` message.
-3. Do not attach image, audio, `tool-call`, or `tool-response` content to an `assistant` message; assistant messages must be text-only.
-4. Do not pass an empty message array.
+3. Do not attach image, audio, or `tool-response` content to an `assistant` message, or `tool-call` content to a non-`assistant` message.
+4. Do not rely on an empty message array to fail; the spec treats it as empty text.
 5. Both Chrome and Edge document `responseConstraint` regex support alongside JSON Schema. Prefer JSON Schema for maximum cross-browser portability. When using regex constraints, verify the target browser version supports them, since the spec IDL uses `object` type and regex is a browser-implemented extension.
 
 ## Progressive Enhancement Pattern

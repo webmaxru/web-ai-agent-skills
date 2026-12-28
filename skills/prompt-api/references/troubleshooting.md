@@ -36,14 +36,13 @@
 ## `SyntaxError`
 
 1. Check whether `prefix: true` is applied to anything other than the final `assistant` message.
-2. Check whether `initialPrompts` or prompt message arrays are empty after app logic transforms them.
-3. Check whether a `system` message appears after any non-system message inside `initialPrompts`.
+2. `system` ordering mistakes raise `TypeError`, not `SyntaxError`; see the `TypeError` section.
 
 ## `NotSupportedError`
 
 1. Check whether `expectedInputs`, `expectedOutputs`, or `tools` declare combinations unsupported by the current implementation.
 2. Keep the options passed to `availability()` and the options used for actual prompts aligned.
-3. Check whether a normal prompt input contains a `system` role or whether an `assistant` message carries non-text content.
+3. Check whether an `assistant` message carries image or audio content, or whether input uses a type missing from `expectedInputs`.
 4. Reduce the integration to a text-only flow first, then reintroduce image, audio, or tools if needed.
 
 ## `TypeError`
@@ -51,7 +50,9 @@
 1. Check that text content uses strings.
 2. Check that image content uses `ImageBitmapSource` or `BufferSource` values.
 3. Check that audio content uses `AudioBuffer`, `BufferSource`, or `Blob` values.
-4. If an implementation reports `TypeError` for `system` prompt placement in `initialPrompts`, move the `system` message to the first position and keep the broader skill guidance aligned to the spec's ordering rules.
+4. Check that `system` messages come first in `initialPrompts` and are not sent after other input.
+5. Check that `tool-call` appears only in `assistant` messages, `tool-response` only in `user` messages, and `thought` in no input.
+6. Check that `tools` declarations are paired with `{ type: "tool-call" }` in `expectedOutputs` and have unique non-empty names, non-empty descriptions, and object-typed `inputSchema`.
 
 ## iframe failures
 
