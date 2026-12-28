@@ -70,6 +70,14 @@ Use `translateStreaming()` when the UI should render partial translated output a
 
 Empty strings and input that contains no translatable content (whitespace only, control characters) are returned unchanged per the specification; `sourceLanguage` and `targetLanguage` are ignored in those cases.
 
+## Output safety
+
+Translated output is untrusted data, even when the input looks harmless.
+
+* Render plain text with `textContent`.
+* If the output must be parsed as HTML, use a sanitizing path such as `setHTML()` where supported, or the application's approved sanitizer.
+* Do not pass unsanitized output to `innerHTML`, `insertAdjacentHTML()`, `document.write()`, or any sink that interprets it as code.
+
 ## Input quota and usage
 
 * `inputQuota` exposes the session quota for future translation operations. The value is an `unrestricted double` and may be `+∞` when the implementation imposes no specific limit beyond memory or string-length constraints.
@@ -83,6 +91,7 @@ Empty strings and input that contains no translatable content (whitespace only, 
 * Recreate the session when the product changes the source or target language.
 * Call `destroy()` when the session is no longer needed.
 * Use separate `AbortController` instances for session creation and for individual translation calls when the product needs fine-grained stop behavior.
+* The `create()` signal stays connected to the session: aborting it after creation destroys the session, so do not reuse it to stop a single translation call.
 
 ## Permissions policy and context rules
 
@@ -105,6 +114,6 @@ Additional failures can still surface through shared infrastructure, such as:
 
 * `NotSupportedError` from `create()` in Chrome when device, storage, language, network, concurrency, or enterprise-policy constraints prevent creating a translator.
 * `OperationError` during initialization.
-* `QuotaExceededError` when input usage exceeds the session quota.
+* `QuotaExceededError` when input usage exceeds the session quota. The limit applies per call; the error's `requested` and `quota` values can guide chunk sizing.
 * `AbortError` when the attached signal is canceled.
 * `InvalidStateError` if document lifecycle requirements are no longer met during an operation.

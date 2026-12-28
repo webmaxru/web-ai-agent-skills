@@ -134,6 +134,8 @@ try {
 
 ## Decision shortcuts
 
+Implement `render()` with a text-only sink such as `element.textContent`; translated output is untrusted and must not reach `innerHTML` unsanitized.
+
 Treat `downloadable` and `downloading` as useful states to surface to users, not as hard failures.
 
 Treat identical input and output strings as potentially valid identity translation when the requested language pair overlaps or resolves to a best-fit equivalent.
