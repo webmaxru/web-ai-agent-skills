@@ -53,7 +53,8 @@ metadata:
 5. Use `measureInputUsage()` when large inputs can exceed session quota.
 6. Treat same-language or best-fit identity translations as valid outcomes instead of forcing a fallback when the translated result matches the input.
 7. Chunk or queue long-running product workflows deliberately; translation requests are not a substitute for general summarization, writing, or chat tasks.
-8. Do not route generic cloud translation, document localization pipelines, or server-side batch translation through this API; switch to the approved service or runtime when the task is not browser on-device translation.
+8. Treat translated output as untrusted data: render it with `textContent` or sanitize it first, and never pass it unsanitized to `innerHTML`, `insertAdjacentHTML()`, `document.write()`, or anything that interprets it as code.
+9. Do not route generic cloud translation, document localization pipelines, or server-side batch translation through this API; switch to the approved service or runtime when the task is not browser on-device translation.
 
 **Step 5: Validate behavior**
 1. Execute `node scripts/find-translator-targets.mjs .` to confirm that the intended app boundary and Translator API markers still resolve to the edited integration surface.
