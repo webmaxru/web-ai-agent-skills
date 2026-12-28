@@ -36,7 +36,7 @@
 ## `SyntaxError`
 
 1. Check whether `prefix: true` is applied to anything other than the final `assistant` message.
-2. Older browser builds may also report `system` ordering mistakes as `SyntaxError`; keep `system` messages first in `initialPrompts`.
+2. `system` ordering mistakes raise `TypeError`, not `SyntaxError`; see the `TypeError` section.
 
 ## `NotSupportedError`
 
