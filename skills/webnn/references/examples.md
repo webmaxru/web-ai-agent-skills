@@ -12,7 +12,7 @@ function detectWebNNSupport(): { supported: boolean; reason: string | null } {
   };
 
   if (!runtimeScope.navigator) {
-    return { supported: false, reason: "WebNN requires a browser window or dedicated worker context." };
+    return { supported: false, reason: "WebNN requires a browser window or worker context." };
   }
 
   if (!runtimeScope.isSecureContext) {
