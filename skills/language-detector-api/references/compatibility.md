@@ -26,7 +26,6 @@ Language Detector API support is rollout-sensitive. Treat browser support, previ
 * Edge documents an on-device model download on first use and supports `monitor` for surfacing download progress.
 * Edge documentation emphasizes that the model is shared across websites in the browser after download.
 * Edge warns that results can be inaccurate or unreliable for certain inputs, especially short text.
-* Note: Browser compatibility tables derived from MDN data (including at developer.chrome.com) may list Edge as unsupported. The authoritative source for Edge support is the Microsoft Edge developer documentation, which confirms support from version `148`.
 
 ## Secure context and frame rules
 

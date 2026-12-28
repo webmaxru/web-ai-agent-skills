@@ -4,7 +4,7 @@ description: Implements and debugs browser Language Detector API integrations in
 license: MIT
 metadata:
   author: webmaxru
-  version: "1.6"
+  version: "1.7"
 ---
 
 # Language Detector API
@@ -65,6 +65,7 @@ metadata:
 ## Error Handling
 * If `LanguageDetector` is missing, keep a non-AI fallback and confirm secure-context, browser, channel, and flag requirements before changing product logic.
 * If `availability()` returns `downloadable` or `downloading`, require user-driven session creation before promising that detection is ready.
+* If `create()` throws `NotSupportedError`, treat the requested options as unsupported and use the fallback path.
 * If `create()` throws `NotAllowedError`, check permissions-policy constraints, missing user activation for downloads, browser policy restrictions, or user rejection.
 * If `detect()` throws `InvalidStateError`, confirm the document is still fully active and recreate the session after major lifecycle changes if needed.
 * If a detection call throws `QuotaExceededError`, reduce the input size or measure usage before retrying.
