@@ -4,7 +4,7 @@ description: Implements and debugs browser Summarizer, Writer, and Rewriter inte
 license: MIT
 metadata:
   author: webmaxru
-  version: "1.6"
+  version: "1.7"
 ---
 
 # Writing Assistance APIs
@@ -63,6 +63,7 @@ metadata:
 * If `Summarizer`, `Writer`, or `Rewriter` is missing, keep a non-AI fallback and confirm that the environment satisfies the browser and preview requirements before changing product logic.
 * If `availability()` returns `downloadable` or `downloading`, require user-driven session creation before promising that generation is ready.
 * If `create()` throws `NotAllowedError`, check permissions-policy constraints, missing user activation for downloads, browser policy restrictions, or user rejection.
+* If `create()` throws `OperationError`, treat it as a failed model initialization: avoid automatic retry loops and use the non-AI fallback.
 * If `create()` or a run call throws `NotSupportedError`, align the requested languages, output format, summary type, tone, or length with the browser's supported combinations.
 * If a call throws `QuotaExceededError`, shrink `sharedContext`, per-call `context`, or the user input before retrying.
 * If the feature must run in a worker or server context, stop and explain that the Writing Assistance APIs are window-only browser APIs.

@@ -20,6 +20,7 @@ export type SummarizerCreateOptions = SharedCreateOptions & {
   type?: "tldr" | "teaser" | "key-points" | "headline";
   format?: "plain-text" | "markdown";
   length?: "short" | "medium" | "long";
+  // Experimental: extension and experimental contexts only.
   preference?: "auto" | "speed" | "capability";
 };
 

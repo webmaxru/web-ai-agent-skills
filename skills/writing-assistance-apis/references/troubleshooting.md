@@ -51,6 +51,17 @@ Remediation:
 2. Move volatile request detail into per-call `context`.
 3. Create a new session with a smaller base context.
 
+## `create()` throws `OperationError`
+
+Likely causes:
+
+* model initialization failed for a reason other than quota
+
+Remediation:
+
+1. Read the exception message for browser-specific detail.
+2. Retry at most once from a user action, then use the fallback path.
+
 ## Run call throws `NotSupportedError`
 
 Likely causes:

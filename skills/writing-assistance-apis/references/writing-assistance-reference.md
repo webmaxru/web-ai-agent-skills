@@ -36,6 +36,10 @@ Creation can fail if:
 * the browser reports the requested options as unavailable
 * download initiation requires user activation and the page has none
 * initialization exceeds the API's input quota
+* the model download fails or is canceled (`NetworkError`)
+* initialization fails for any other reason (`OperationError`)
+
+Starting a download from the `downloadable` state consumes transient user activation. Do not expect one click to start downloads for several sessions. Creating from the `downloading` state still requires sticky activation, meaning the user has interacted with the page at least once.
 
 ## Availability states
 
@@ -56,6 +60,7 @@ Treat `downloadable` and `downloading` as usable only after a real `create()` pa
 * `format`: `plain-text`, `markdown` (default)
 * `length`: `short` (default), `medium`, `long`
 * `preference`: `auto` (default), `speed`, `capability`
+  * Experimental: the specification limits both the create option and the session attribute to extension and experimental contexts. Do not make ordinary web page behavior depend on it.
   * `auto`: implementation-defined balance between speed and capability; may adapt to system constraints.
   * `speed`: prioritize low latency and fast execution; may produce less nuanced summaries.
   * `capability`: prioritize comprehensiveness and coherence; may increase latency.
